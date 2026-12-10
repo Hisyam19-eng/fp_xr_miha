@@ -32,6 +32,8 @@ namespace XRFixIt.Editor
             }
 
             EnsureElement(doc, manifestNode, "uses-permission", "com.picovr.permission.HAND_TRACKING", null);
+            EnsureElement(doc, manifestNode, "uses-permission", "android.permission.RECORD_AUDIO", null);
+            EnsureElement(doc, manifestNode, "uses-permission", "android.permission.INTERNET", null);
             EnsureElement(doc, applicationNode, "meta-data", "pvr.app.type", "vr");
 
             doc.Save(manifestPath);

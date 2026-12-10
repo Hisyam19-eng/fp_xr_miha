@@ -75,5 +75,40 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 7fb2f363e2a5a43129d14add5e372c6c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7012345678901234561}
   m_SourcePrefab: {fileID: 100100000, guid: 7fb2f363e2a5a43129d14add5e372c6c, type: 3}
+--- !u!1 &919132149155446097 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 7fb2f363e2a5a43129d14add5e372c6c, type: 3}
+  m_PrefabInstance: {fileID: 2242136571982037449}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &7012345678901234561
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 919132149155446097}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4ea0a1729bf6467ea19205bc3bb13de4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.AI.MihaAssistantController
+  disassemblyManager: {fileID: 0}
+  xrOrigin: {fileID: 0}
+  voiceAudioSource: {fileID: 0}
+  subtitleLabel: {fileID: 0}
+  desktopPushToTalkKey: 36
+  xrPttHand: 256
+  micSampleRate: 16000
+  maxRecordSeconds: 15
+  minRecordSeconds: 0.25
+  lookAtUser: 1
+  lookTurnSpeed: 4
+  subtitleLocalOffset: {x: 0, y: 8.5, z: 0}
+  maxHistoryTurns: 6
+  enableTts: 1
+  systemPersona: Kamu adalah Miha, asisten robot melayang yang ramah dan ahli teknisi laptop Lenovo LOQ 15IRX9 di ruang kosan VR. Jawablah dalam bahasa Indonesia yang ringkas, jelas, dan langsung membantu user memperbaiki atau membongkar laptop di meja. Maksimal 2-3 kalimat per jawaban agar nyaman didengar lewat suara.

@@ -159,6 +159,45 @@ namespace XRFixIt.XR
         /// <summary>Convenience overload when caller only needs the boolean check.</summary>
         public bool CanInstall(LaptopDisassemblyPart part) => CanInstall(part, out _);
 
+        /// <summary>Builds a concise summary of the current laptop state for the AI assistant prompt.</summary>
+        public string GetAssistantContextSummary()
+        {
+            if (parts == null || parts.Length == 0)
+            {
+                return "Status komponen laptop belum tersedia.";
+            }
+
+            List<string> removed = new List<string>();
+            List<string> nextRemovable = new List<string>();
+            List<string> installedBlocked = new List<string>();
+
+            for (int i = 0; i < parts.Length; i++)
+            {
+                LaptopDisassemblyPart p = parts[i];
+                if (p == null) continue;
+
+                if (p.IsRemoved)
+                {
+                    removed.Add(p.DisplayName);
+                }
+                else if (p.IsInstalled)
+                {
+                    if (CanRemove(p)) nextRemovable.Add(p.DisplayName);
+                    else installedBlocked.Add(p.DisplayName);
+                }
+            }
+
+            if (screwdriver == null) screwdriver = FindAnyObjectByType<ScrewdriverTool>();
+            bool holdingScrewdriver = screwdriver != null && screwdriver.IsHeld;
+
+            return $"Total komponen: {parts.Length}. " +
+                   $"Sudah dilepas ({removed.Count}): {(removed.Count > 0 ? string.Join(", ", removed) : "belum ada")}. " +
+                   $"Bisa dilepas sekarang ({nextRemovable.Count}): {(nextRemovable.Count > 0 ? string.Join(", ", nextRemovable) : "tidak ada")}. " +
+                   $"Masih terkunci ({installedBlocked.Count}): {(installedBlocked.Count > 0 ? string.Join(", ", installedBlocked) : "tidak ada")}. " +
+                   $"Obeng dipegang user: {(holdingScrewdriver ? "ya" : "tidak")}. " +
+                   $"Pesan terakhir: {lastFeedbackMessage}.";
+        }
+
         /// <summary>Attempts to remove or reinstall <paramref name="part"/> and updates HUD/haptics.</summary>
         public bool TryInteract(LaptopDisassemblyPart part, IXRInteractor interactor = null)
         {

@@ -1,0 +1,9 @@
+{
+  "baseUrl": "https://ai.sumopod.com/v1",
+  "apiKey": "sk-REPLACE_WITH_YOUR_SUMOPOD_API_KEY",
+  "chatModel": "gpt-4o-mini",
+  "sttModel": "whisper-1",
+  "ttsModel": "tts-1",
+  "ttsVoice": "nova",
+  "sttLanguage": "id"
+}
