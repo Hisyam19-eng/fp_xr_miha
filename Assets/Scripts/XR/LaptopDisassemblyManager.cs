@@ -8,15 +8,14 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 namespace XRFixIt.XR
 {
     /// <summary>
-    /// Coordinates laptop disassembly and reassembly: enforces prerequisite dependencies,
-    /// manages the side tray layout, supports physical VR screwdriver touch + XR/desktop clicks,
-    /// and updates the floating inspection HUD.
+    /// Coordinates laptop disassembly and reassembly directly on the desk: enforces prerequisite
+    /// dependencies, manages the side tray layout, supports physical VR screwdriver touch +
+    /// XR/desktop clicks, and updates the disassembly HUD.
     /// </summary>
     [DisallowMultipleComponent]
     public class LaptopDisassemblyManager : MonoBehaviour
     {
         [Header("References")]
-        [SerializeField] private LaptopInspectController inspectController;
         [SerializeField] private ScrewdriverTool screwdriver;
         [SerializeField] private Transform removedPartsTray;
         [SerializeField] private TMP_Text statusLabel;
@@ -35,14 +34,12 @@ namespace XRFixIt.XR
 
         private readonly List<LaptopDisassemblyPart> traySlots = new List<LaptopDisassemblyPart>();
         private float lastScrewTouchTime = -10f;
-        private bool wasInspecting;
         private bool desktopClickStartedOnPart;
         private float desktopDragDistance;
         private string lastFeedbackMessage = "Klik komponen atau pakai obeng pada sekrup";
 
         private void Awake()
         {
-            if (inspectController == null) inspectController = GetComponent<LaptopInspectController>();
             if (screwdriver == null) screwdriver = FindAnyObjectByType<ScrewdriverTool>();
             if (parts == null || parts.Length == 0)
             {
@@ -52,22 +49,12 @@ namespace XRFixIt.XR
 
         private void Start()
         {
-            SetPartsInteractive(false);
+            SetPartsInteractive(true);
             RefreshHud();
         }
 
         private void Update()
         {
-            bool isInspecting = inspectController != null && inspectController.IsInspecting;
-            if (isInspecting != wasInspecting)
-            {
-                wasInspecting = isInspecting;
-                SetPartsInteractive(isInspecting);
-                RefreshHud();
-            }
-
-            if (!isInspecting) return;
-
             CheckPhysicalScrewdriverTouch();
 
             if (!DesktopFallbackLocomotion.IsXRDisplayActive())
@@ -83,12 +70,6 @@ namespace XRFixIt.XR
         {
             reason = null;
             if (part == null || !part.IsInstalled) return false;
-
-            if (inspectController != null && !inspectController.IsInspecting)
-            {
-                reason = "Klik laptop terlebih dahulu untuk membongkar";
-                return false;
-            }
 
             LaptopDisassemblyPart[] prereqs = part.RemovePrerequisites;
             if (prereqs != null)
@@ -181,7 +162,7 @@ namespace XRFixIt.XR
         /// <summary>Attempts to remove or reinstall <paramref name="part"/> and updates HUD/haptics.</summary>
         public bool TryInteract(LaptopDisassemblyPart part, IXRInteractor interactor = null)
         {
-            if (part == null || part.IsAnimating || (inspectController != null && !inspectController.IsInspecting))
+            if (part == null || part.IsAnimating)
             {
                 return false;
             }
@@ -357,9 +338,7 @@ namespace XRFixIt.XR
         private void RefreshHud()
         {
             if (statusLabel == null) return;
-            bool visible = inspectController != null && inspectController.IsInspecting;
-            statusLabel.gameObject.SetActive(visible);
-            if (!visible) return;
+            statusLabel.gameObject.SetActive(true);
 
             int removedCount = 0;
             int total = parts != null ? parts.Length : 0;
@@ -371,8 +350,7 @@ namespace XRFixIt.XR
                 }
             }
 
-            string returnHint = DesktopFallbackLocomotion.IsXRDisplayActive() ? "[B/Y] Kembali" : "[Esc] Kembali";
-            statusLabel.text = $"Bongkar: {removedCount}/{total}  |  {returnHint}\n<size=75%>{lastFeedbackMessage}</size>";
+            statusLabel.text = $"Bongkar: {removedCount}/{total}\n<size=75%>{lastFeedbackMessage}</size>";
         }
 
         private static bool IsPointerBlockedByUi()
