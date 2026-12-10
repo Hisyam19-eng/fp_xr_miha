@@ -277,6 +277,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
       insertIndex: -1
       addedObject: {fileID: 8323266689323263563}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7100000000000000001}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7100000000000000002}
     - targetCorrespondingSourceObject: {fileID: 6722301057373711295, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
       insertIndex: -1
       addedObject: {fileID: 8721336687066086668}
@@ -4157,6 +4163,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: da975a01b4b743106bc3236d13d13ce8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.XR.LaptopDisassemblyManager
+  missionManager: {fileID: 7100000000000000001}
   screwdriver: {fileID: 0}
   removedPartsTray: {fileID: 3090679578595068084}
   statusLabel: {fileID: 4331856310142258069}
@@ -4593,3 +4600,39 @@ MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 690150366079020599, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
   m_PrefabInstance: {fileID: 8570842761627811548}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &7100000000000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8804723936098026381}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4c9b847271294e02b959cc04a03706fa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.Gameplay.MissionManager
+  disassemblyManager: {fileID: 8323266689323263563}
+  thermalPasteZone: {fileID: 7100000000000000002}
+  batteryPartName: Baterai
+  ramPartName: Modul RAM
+  heatsinkPartName: Modul Cooling & Heatsink
+  autoStartRandomOnStart: 1
+  missionCatalog: []
+--- !u!114 &7100000000000000002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8804723936098026381}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ca56601a464c4bc5b24efde0928ff4cd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.Gameplay.ThermalPasteZone
+  disassemblyManager: {fileID: 8323266689323263563}
+  heatsinkPartName: Modul Cooling & Heatsink
+  oldPasteVisual: {fileID: 0}
+  freshPasteVisual: {fileID: 0}
+  requireCleaningBeforeApply: 1

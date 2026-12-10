@@ -4,6 +4,7 @@ using TMPro;
 using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using XRFixIt.Gameplay;
 using XRFixIt.XR;
 
 namespace XRFixIt.AI
@@ -27,6 +28,7 @@ namespace XRFixIt.AI
 
         [Header("References")]
         [SerializeField] private LaptopDisassemblyManager disassemblyManager;
+        [SerializeField] private MissionManager missionManager;
         [SerializeField] private XROrigin xrOrigin;
         [SerializeField] private AudioSource voiceAudioSource;
         [SerializeField] private TMP_Text subtitleLabel;
@@ -65,6 +67,7 @@ namespace XRFixIt.AI
         private void Awake()
         {
             if (disassemblyManager == null) disassemblyManager = FindAnyObjectByType<LaptopDisassemblyManager>();
+            if (missionManager == null) missionManager = FindAnyObjectByType<MissionManager>();
             if (xrOrigin == null) xrOrigin = FindAnyObjectByType<XROrigin>();
 
             EnsureAudioSource();
@@ -311,11 +314,16 @@ namespace XRFixIt.AI
         private List<SumopodChatMessage> BuildMessagesForTurn(string userText)
         {
             if (disassemblyManager == null) disassemblyManager = FindAnyObjectByType<LaptopDisassemblyManager>();
+            if (missionManager == null) missionManager = FindAnyObjectByType<MissionManager>();
+
+            string missionContext = missionManager != null
+                ? missionManager.GetMissionSummaryForAssistant()
+                : "Konteks misi tidak tersedia.";
             string laptopContext = disassemblyManager != null
                 ? disassemblyManager.GetAssistantContextSummary()
                 : "Konteks laptop tidak tersedia.";
 
-            string fullSystem = $"{systemPersona}\n\n[Status Laptop Saat Ini]\n{laptopContext}";
+            string fullSystem = $"{systemPersona}\n\n[Misi Aktif]\n{missionContext}\n\n[Status Laptop Saat Ini]\n{laptopContext}";
             List<SumopodChatMessage> messages = new List<SumopodChatMessage>
             {
                 new SumopodChatMessage("system", fullSystem)

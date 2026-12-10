@@ -1,9 +1,11 @@
+using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
+using XRFixIt.Gameplay;
 
 namespace XRFixIt.XR
 {
@@ -16,6 +18,7 @@ namespace XRFixIt.XR
     public class LaptopDisassemblyManager : MonoBehaviour
     {
         [Header("References")]
+        [SerializeField] private MissionManager missionManager;
         [SerializeField] private ScrewdriverTool screwdriver;
         [SerializeField] private Transform removedPartsTray;
         [SerializeField] private TMP_Text statusLabel;
@@ -38,8 +41,18 @@ namespace XRFixIt.XR
         private float desktopDragDistance;
         private string lastFeedbackMessage = "Klik komponen atau pakai obeng pada sekrup";
 
+        /// <summary>Read-only list of all tracked disassembly parts on this laptop.</summary>
+        public IReadOnlyList<LaptopDisassemblyPart> Parts => parts;
+
+        /// <summary>Raised after a part finishes moving to the removed-parts tray.</summary>
+        public event Action<LaptopDisassemblyPart> OnPartRemoved;
+
+        /// <summary>Raised after a part finishes reinstalling onto the laptop.</summary>
+        public event Action<LaptopDisassemblyPart> OnPartInstalled;
+
         private void Awake()
         {
+            if (missionManager == null) missionManager = GetComponent<MissionManager>();
             if (screwdriver == null) screwdriver = FindAnyObjectByType<ScrewdriverTool>();
             if (parts == null || parts.Length == 0)
             {
@@ -51,6 +64,18 @@ namespace XRFixIt.XR
         {
             SetPartsInteractive(true);
             RefreshHud();
+        }
+
+        private void OnEnable()
+        {
+            SubscribePartEvents(true);
+            SubscribeMissionEvents(true);
+        }
+
+        private void OnDisable()
+        {
+            SubscribePartEvents(false);
+            SubscribeMissionEvents(false);
         }
 
         private void Update()
@@ -158,6 +183,37 @@ namespace XRFixIt.XR
 
         /// <summary>Convenience overload when caller only needs the boolean check.</summary>
         public bool CanInstall(LaptopDisassemblyPart part) => CanInstall(part, out _);
+
+        /// <summary>Finds a part by DisplayName or GameObject name (case-insensitive).</summary>
+        public LaptopDisassemblyPart FindPartByName(string partName)
+        {
+            if (parts == null || string.IsNullOrWhiteSpace(partName)) return null;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                LaptopDisassemblyPart p = parts[i];
+                if (p == null) continue;
+                if (string.Equals(p.DisplayName, partName, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(p.name, partName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return p;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>True when every tracked part on the laptop is back in the Installed state.</summary>
+        public bool AreAllPartsInstalled()
+        {
+            if (parts == null) return false;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (parts[i] != null && !parts[i].IsInstalled)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
 
         /// <summary>Builds a concise summary of the current laptop state for the AI assistant prompt.</summary>
         public string GetAssistantContextSummary()
@@ -389,7 +445,12 @@ namespace XRFixIt.XR
                 }
             }
 
-            statusLabel.text = $"Bongkar: {removedCount}/{total}\n<size=75%>{lastFeedbackMessage}</size>";
+            string missionHeader = missionManager != null ? $"{missionManager.GetMissionSummaryForHud()}  |  " : string.Empty;
+            string hint = missionManager != null && !string.IsNullOrWhiteSpace(missionManager.CurrentStepHint)
+                ? missionManager.CurrentStepHint
+                : lastFeedbackMessage;
+
+            statusLabel.text = $"{missionHeader}Bongkar: {removedCount}/{total}\n<size=75%>{hint}</size>";
         }
 
         private static bool IsPointerBlockedByUi()
@@ -404,5 +465,49 @@ namespace XRFixIt.XR
                 inputInteractor.SendHapticImpulse(hapticAmplitude, hapticDuration);
             }
         }
+
+        private void SubscribePartEvents(bool subscribe)
+        {
+            if (parts == null) return;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                LaptopDisassemblyPart p = parts[i];
+                if (p == null) continue;
+                p.OnRemovedCompleted -= HandlePartRemovedCompleted;
+                p.OnInstalledCompleted -= HandlePartInstalledCompleted;
+                if (subscribe)
+                {
+                    p.OnRemovedCompleted += HandlePartRemovedCompleted;
+                    p.OnInstalledCompleted += HandlePartInstalledCompleted;
+                }
+            }
+        }
+
+        private void HandlePartRemovedCompleted(LaptopDisassemblyPart part)
+        {
+            OnPartRemoved?.Invoke(part);
+        }
+
+        private void HandlePartInstalledCompleted(LaptopDisassemblyPart part)
+        {
+            OnPartInstalled?.Invoke(part);
+        }
+
+        private void SubscribeMissionEvents(bool subscribe)
+        {
+            if (missionManager == null) return;
+            missionManager.OnMissionStarted -= HandleMissionUpdated;
+            missionManager.OnMissionStepChanged -= HandleMissionStepUpdated;
+            missionManager.OnMissionCompleted -= HandleMissionUpdated;
+            if (subscribe)
+            {
+                missionManager.OnMissionStarted += HandleMissionUpdated;
+                missionManager.OnMissionStepChanged += HandleMissionStepUpdated;
+                missionManager.OnMissionCompleted += HandleMissionUpdated;
+            }
+        }
+
+        private void HandleMissionUpdated(RepairMissionDefinition _) => RefreshHud();
+        private void HandleMissionStepUpdated(string _) => RefreshHud();
     }
 }

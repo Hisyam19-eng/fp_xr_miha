@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit;
@@ -85,8 +86,23 @@ namespace XRFixIt.XR
         /// <summary>Index slot assigned inside the removed-parts tray (-1 when installed).</summary>
         public int TraySlotIndex { get; set; } = -1;
 
+        /// <summary>True once this part has been swapped/supplied with a fresh replacement component.</summary>
+        public bool HasNewReplacement { get; private set; }
+
         /// <summary>World-space center of this part's collider (or transform).</summary>
         public Vector3 WorldCenter => PartCollider != null ? PartCollider.bounds.center : transform.position;
+
+        /// <summary>Raised when the part finishes animating into the removed-parts tray.</summary>
+        public event Action<LaptopDisassemblyPart> OnRemovedCompleted;
+
+        /// <summary>Raised when the part finishes animating back into its installed slot.</summary>
+        public event Action<LaptopDisassemblyPart> OnInstalledCompleted;
+
+        /// <summary>Marks this part as replaced with a new component (e.g. from the cabinet).</summary>
+        public void MarkReplacedWithNew(bool replaced = true)
+        {
+            HasNewReplacement = replaced;
+        }
 
         private void Awake()
         {
@@ -195,6 +211,7 @@ namespace XRFixIt.XR
             transform.localScale = trayTargetLocalScale;
             State = DisassemblyPartState.Removed;
             transition = null;
+            OnRemovedCompleted?.Invoke(this);
         }
 
         private IEnumerator InstallRoutine()
@@ -234,6 +251,7 @@ namespace XRFixIt.XR
             transform.localScale = homeLocalScale;
             State = DisassemblyPartState.Installed;
             transition = null;
+            OnInstalledCompleted?.Invoke(this);
         }
 
         private void CaptureHomePose()
