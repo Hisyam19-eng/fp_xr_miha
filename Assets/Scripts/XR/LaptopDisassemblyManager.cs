@@ -127,7 +127,7 @@ namespace XRFixIt.XR
         public bool CanRemove(LaptopDisassemblyPart part) => CanRemove(part, out _);
 
         /// <summary>True when all underlayers beneath <paramref name="part"/> are installed and nothing covers it.</summary>
-        public bool CanInstall(LaptopDisassemblyPart part, out string reason)
+        public bool CanInstall(LaptopDisassemblyPart part, out string reason, bool checkTool = true)
         {
             reason = null;
             if (part == null || !part.IsRemoved) return false;
@@ -168,7 +168,7 @@ namespace XRFixIt.XR
                 }
             }
 
-            if (part.RequiresScrewdriver && DesktopFallbackLocomotion.IsXRDisplayActive())
+            if (checkTool && part.RequiresScrewdriver && DesktopFallbackLocomotion.IsXRDisplayActive())
             {
                 if (screwdriver == null) screwdriver = FindAnyObjectByType<ScrewdriverTool>();
                 if (screwdriver == null || !screwdriver.IsHeld)
