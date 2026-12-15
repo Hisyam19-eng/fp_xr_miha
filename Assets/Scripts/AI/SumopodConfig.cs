@@ -18,6 +18,11 @@ namespace XRFixIt.AI
         public string ttsVoice = "nova";
         public string sttLanguage = "id";
 
+        [NonSerialized] public bool UsesDeepSeek;
+        [NonSerialized] public bool UsesBackend;
+
+        public bool CanMakeRequests => UsesBackend || HasValidApiKey;
+
         public bool HasValidApiKey =>
             !string.IsNullOrWhiteSpace(apiKey) &&
             !apiKey.StartsWith("sk-REPLACE", StringComparison.OrdinalIgnoreCase);
@@ -35,8 +40,29 @@ namespace XRFixIt.AI
         private const string ConfigFileName = "sumopod_config.json";
         private const string EnvVarName = "SUMOPOD_API_KEY";
 
-        public static IEnumerator LoadAsync(Action<SumopodConfigData> onLoaded)
+        public static IEnumerator LoadAsync(Action<SumopodConfigData> onLoaded, string backendUrl = null)
         {
+            if (Uri.TryCreate(backendUrl, UriKind.Absolute, out Uri backend) &&
+                backend.Scheme == Uri.UriSchemeHttps)
+            {
+                onLoaded?.Invoke(CreateDeepSeekConfig(backend.AbsoluteUri, "", true));
+                yield break;
+            }
+
+#if UNITY_EDITOR || UNITY_STANDALONE
+            const string deepSeekVariable = "DEEPSEEK_API_KEY";
+            string deepSeekKey = Environment.GetEnvironmentVariable(deepSeekVariable);
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+            if (string.IsNullOrWhiteSpace(deepSeekKey))
+                deepSeekKey = Environment.GetEnvironmentVariable(deepSeekVariable, EnvironmentVariableTarget.User);
+#endif
+            if (!string.IsNullOrWhiteSpace(deepSeekKey))
+            {
+                onLoaded?.Invoke(CreateDeepSeekConfig("https://api.deepseek.com/v1", deepSeekKey.Trim(), false));
+                yield break;
+            }
+#endif
+
             SumopodConfigData config = new SumopodConfigData();
             string path = Path.Combine(Application.streamingAssetsPath, ConfigFileName);
 
@@ -70,6 +96,19 @@ namespace XRFixIt.AI
             }
 
             onLoaded?.Invoke(config);
+        }
+
+        private static SumopodConfigData CreateDeepSeekConfig(string baseUrl, string key, bool usesBackend)
+        {
+            return new SumopodConfigData
+            {
+                baseUrl = baseUrl,
+                apiKey = key,
+                chatModel = "deepseek-flash",
+                ttsVoice = "stella",
+                UsesDeepSeek = true,
+                UsesBackend = usesBackend
+            };
         }
 
         private static void ApplyJson(string json, SumopodConfigData target)

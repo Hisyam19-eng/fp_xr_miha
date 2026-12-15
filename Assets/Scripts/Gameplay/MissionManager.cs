@@ -290,6 +290,46 @@ namespace XRFixIt.Gameplay
                    $"Langkah saat ini: {CurrentStepHint}";
         }
 
+        public LaptopDisassemblyPart GetGuidanceTarget(out bool installing)
+        {
+            installing = false;
+            if (Status != MissionStatus.InProgress || disassemblyManager == null || ActiveMission == null)
+                return null;
+
+            bool thermalMission = ActiveMission.missionType == RepairMissionType.ReplaceThermalPaste;
+            string partName = ActiveMission.missionType switch
+            {
+                RepairMissionType.ReplaceBattery => batteryPartName,
+                RepairMissionType.AddRam => ramPartName,
+                _ => heatsinkPartName
+            };
+            LaptopDisassemblyPart target = disassemblyManager.FindPartByName(partName);
+            if (target == null || target.IsAnimating) return null;
+
+            installing = thermalMission
+                ? thermalPasteZone != null && thermalPasteZone.State == ThermalPasteState.FreshPasteApplied
+                : target.HasNewReplacement;
+
+            if (installing)
+            {
+                foreach (LaptopDisassemblyPart part in disassemblyManager.Parts)
+                    if (disassemblyManager.CanInstall(part, out _, checkTool: false))
+                        return part;
+                return null;
+            }
+
+            // Follow the existing removal rules to the first installed prerequisite.
+            for (int remaining = disassemblyManager.Parts.Count; target.IsInstalled && remaining > 0; remaining--)
+            {
+                LaptopDisassemblyPart prerequisite = Array.Find(
+                    target.RemovePrerequisites ?? Array.Empty<LaptopDisassemblyPart>(),
+                    part => part != null && !part.IsRemoved);
+                if (prerequisite == null) return target;
+                target = prerequisite;
+            }
+            return null;
+        }
+
         private void HandlePartStateChanged(LaptopDisassemblyPart _)
         {
             EvaluateMissionProgress();

@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
 using TMPro;
+using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 using XRFixIt.Gameplay;
+using XRFixIt.Story;
 
 namespace XRFixIt.XR
 {
@@ -19,6 +21,7 @@ namespace XRFixIt.XR
     {
         [Header("References")]
         [SerializeField] private MissionManager missionManager;
+        [SerializeField] private LaptopTopDownInspectController inspectController;
         [SerializeField] private ScrewdriverTool screwdriver;
         [SerializeField] private Transform removedPartsTray;
         [SerializeField] private TMP_Text statusLabel;
@@ -40,6 +43,13 @@ namespace XRFixIt.XR
         private bool desktopClickStartedOnPart;
         private float desktopDragDistance;
         private string lastFeedbackMessage = "Klik komponen atau pakai obeng pada sekrup";
+        private bool showInteractionFeedback;
+        private WorldTextPanel missionPanel;
+        private Camera playerCamera;
+        private Vector3 missionPanelOffset;
+        private bool missionPanelPlaced;
+        private StorySequenceController story;
+        private bool workbenchAvailable;
 
         /// <summary>Read-only list of all tracked disassembly parts on this laptop.</summary>
         public IReadOnlyList<LaptopDisassemblyPart> Parts => parts;
@@ -52,7 +62,9 @@ namespace XRFixIt.XR
 
         private void Awake()
         {
+            story = FindFirstObjectByType<StorySequenceController>();
             if (missionManager == null) missionManager = GetComponent<MissionManager>();
+            if (inspectController == null) inspectController = GetComponent<LaptopTopDownInspectController>();
             if (screwdriver == null) screwdriver = FindAnyObjectByType<ScrewdriverTool>();
             if (parts == null || parts.Length == 0)
             {
@@ -62,7 +74,14 @@ namespace XRFixIt.XR
 
         private void Start()
         {
-            SetPartsInteractive(true);
+            if (statusLabel != null)
+            {
+                playerCamera = FindAnyObjectByType<XROrigin>()?.Camera;
+                missionPanel = new WorldTextPanel(transform, "Mission HUD", 465f, false);
+                statusLabel.enabled = false;
+            }
+            workbenchAvailable = CanUseWorkbench;
+            SetPartsInteractive(workbenchAvailable);
             RefreshHud();
         }
 
@@ -70,22 +89,56 @@ namespace XRFixIt.XR
         {
             SubscribePartEvents(true);
             SubscribeMissionEvents(true);
+            if (inspectController != null) inspectController.OnInspectStateChanged += HandleInspectStateChanged;
         }
 
         private void OnDisable()
         {
             SubscribePartEvents(false);
             SubscribeMissionEvents(false);
+            if (inspectController != null) inspectController.OnInspectStateChanged -= HandleInspectStateChanged;
         }
 
         private void Update()
         {
+            if (workbenchAvailable != CanUseWorkbench)
+            {
+                workbenchAvailable = CanUseWorkbench;
+                SetPartsInteractive(workbenchAvailable);
+                desktopClickStartedOnPart = false;
+                RefreshHud();
+            }
+            if (!workbenchAvailable) return;
+
             CheckPhysicalScrewdriverTouch();
 
             if (!DesktopFallbackLocomotion.IsXRDisplayActive())
             {
                 HandleDesktopPartClick();
             }
+        }
+
+        private bool CanUseWorkbench => !PauseMenu.IsOpen && (story == null || story.CanUseWorkbench);
+
+        private void LateUpdate()
+        {
+            if (missionPanel == null || !workbenchAvailable) return;
+            Camera camera = playerCamera != null ? playerCamera : Camera.main;
+            if (inspectController != null && inspectController.IsInspecting)
+            {
+                Vector3 topDownHudPos = inspectController.FocusWorldPosition + inspectController.InspectForward * 0.20f + Vector3.up * 0.03f;
+                missionPanel.Place(topDownHudPos, camera, 0.00040f, inspectController.InspectForward);
+                return;
+            }
+
+            if (!missionPanelPlaced && camera != null)
+            {
+                Vector3 left = Vector3.ProjectOnPlane(-camera.transform.right, Vector3.up).normalized;
+                missionPanelOffset = left * 0.17f + Vector3.up * 0.22f;
+                missionPanelPlaced = true;
+            }
+            if (!missionPanelPlaced) return;
+            missionPanel.Place(statusLabel.transform.position + missionPanelOffset, camera, 0.00058f);
         }
 
         // ---------------------------------------------------------------- public validation & actions
@@ -132,7 +185,7 @@ namespace XRFixIt.XR
         public bool CanRemove(LaptopDisassemblyPart part) => CanRemove(part, out _);
 
         /// <summary>True when all underlayers beneath <paramref name="part"/> are installed and nothing covers it.</summary>
-        public bool CanInstall(LaptopDisassemblyPart part, out string reason)
+        public bool CanInstall(LaptopDisassemblyPart part, out string reason, bool checkTool = true)
         {
             reason = null;
             if (part == null || !part.IsRemoved) return false;
@@ -178,7 +231,7 @@ namespace XRFixIt.XR
                 return false;
             }
 
-            if (part.RequiresScrewdriver && DesktopFallbackLocomotion.IsXRDisplayActive())
+            if (checkTool && part.RequiresScrewdriver && DesktopFallbackLocomotion.IsXRDisplayActive())
             {
                 if (screwdriver == null) screwdriver = FindAnyObjectByType<ScrewdriverTool>();
                 if (screwdriver == null || !screwdriver.IsHeld)
@@ -267,7 +320,7 @@ namespace XRFixIt.XR
         /// <summary>Attempts to remove or reinstall <paramref name="part"/> and updates HUD/haptics.</summary>
         public bool TryInteract(LaptopDisassemblyPart part, IXRInteractor interactor = null)
         {
-            if (part == null || part.IsAnimating)
+            if (!CanUseWorkbench || part == null || part.IsAnimating)
             {
                 return false;
             }
@@ -442,13 +495,18 @@ namespace XRFixIt.XR
         private void SetFeedback(string message)
         {
             lastFeedbackMessage = message;
+            showInteractionFeedback = true;
             RefreshHud();
         }
 
         private void RefreshHud()
         {
-            if (statusLabel == null) return;
-            statusLabel.gameObject.SetActive(true);
+            if (missionPanel == null) return;
+            if (!CanUseWorkbench)
+            {
+                missionPanel.Show(null);
+                return;
+            }
 
             int removedCount = 0;
             int total = parts != null ? parts.Length : 0;
@@ -460,12 +518,23 @@ namespace XRFixIt.XR
                 }
             }
 
-            string missionHeader = missionManager != null ? $"{missionManager.GetMissionSummaryForHud()}  |  " : string.Empty;
+            string missionHeader = missionManager != null ? missionManager.GetMissionSummaryForHud() : "Inspeksi laptop";
             string hint = missionManager != null && !string.IsNullOrWhiteSpace(missionManager.CurrentStepHint)
                 ? missionManager.CurrentStepHint
                 : lastFeedbackMessage;
 
-            statusLabel.text = $"{missionHeader}Bongkar: {removedCount}/{total}\n<size=75%>{hint}</size>";
+            string feedback = showInteractionFeedback && hint != lastFeedbackMessage
+                ? $"\n<color=#69DDE5>{lastFeedbackMessage}</color>"
+                : "";
+            string inspectHint = "";
+            if (inspectController != null)
+            {
+                string keyLabel = inspectController.GetToggleHintLabel();
+                inspectHint = inspectController.IsInspecting
+                    ? $"  |  [{keyLabel}] Keluar Inspect"
+                    : $"  |  [{keyLabel}] Inspect Atas";
+            }
+            missionPanel.Show($"<b>{missionHeader}</b>\n{hint}{feedback}\n<size=75%>Komponen dilepas: {removedCount}/{total}{inspectHint}</size>");
         }
 
         private static bool IsPointerBlockedByUi()
@@ -522,7 +591,12 @@ namespace XRFixIt.XR
             }
         }
 
-        private void HandleMissionUpdated(RepairMissionDefinition _) => RefreshHud();
+        private void HandleMissionUpdated(RepairMissionDefinition _)
+        {
+            showInteractionFeedback = false;
+            RefreshHud();
+        }
         private void HandleMissionStepUpdated(string _) => RefreshHud();
+        private void HandleInspectStateChanged(bool _) => RefreshHud();
     }
 }

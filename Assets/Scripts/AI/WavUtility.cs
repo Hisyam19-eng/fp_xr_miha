@@ -106,26 +106,30 @@ namespace XRFixIt.AI
                     }
                 }
 
-                if (pcmData == null || pcmData.Length < 2 || channels <= 0 || sampleRate <= 0)
-                {
-                    return null;
-                }
-
-                int totalSamples = pcmData.Length / 2;
-                int frameCount = totalSamples / channels;
-                if (frameCount <= 0) return null;
-
-                float[] floatSamples = new float[totalSamples];
-                for (int i = 0; i < totalSamples; i++)
-                {
-                    short sample = BitConverter.ToInt16(pcmData, i * 2);
-                    floatSamples[i] = sample / 32768f;
-                }
-
-                AudioClip clip = AudioClip.Create(clipName, frameCount, channels, sampleRate, false);
-                clip.SetData(floatSamples, 0);
-                return clip;
+                return FromPcmBytes(pcmData, channels, sampleRate, clipName);
             }
+        }
+
+        /// <summary>Decodes interleaved 16-bit little-endian PCM from the voice service.</summary>
+        public static AudioClip FromPcmBytes(byte[] pcmData, int channels, int sampleRate, string clipName)
+        {
+            if (pcmData == null || pcmData.Length < 2 || channels <= 0 || sampleRate <= 0)
+                return null;
+
+            int frameCount = pcmData.Length / 2 / channels;
+            if (frameCount <= 0) return null;
+
+            float[] floatSamples = new float[frameCount * channels];
+            for (int i = 0; i < floatSamples.Length; i++)
+            {
+                int offset = i * 2;
+                short sample = (short)(pcmData[offset] | (pcmData[offset + 1] << 8));
+                floatSamples[i] = sample / 32768f;
+            }
+
+            AudioClip clip = AudioClip.Create(clipName, frameCount, channels, sampleRate, false);
+            clip.SetData(floatSamples, 0);
+            return clip;
         }
     }
 }

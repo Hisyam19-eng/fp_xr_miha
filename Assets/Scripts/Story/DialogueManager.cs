@@ -2,8 +2,10 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
+using Unity.XR.CoreUtils;
 using UnityEngine;
 using XRFixIt.Audio;
+using XRFixIt.XR;
 
 namespace XRFixIt.Story
 {
@@ -38,6 +40,9 @@ namespace XRFixIt.Story
         [SerializeField] private TMP_Text subtitleLabel;
 
         private Coroutine playbackCoroutine;
+        private WorldTextPanel subtitlePanel;
+        private Camera playerCamera;
+        private string prompt;
 
         /// <summary>True while a dialogue line or sequence is actively playing.</summary>
         public bool IsPlaying { get; private set; }
@@ -67,7 +72,34 @@ namespace XRFixIt.Story
                 backsoundManager = FindFirstObjectByType<BacksoundManager>();
             }
 
+            if (subtitleLabel == null)
+            {
+                playerCamera = FindFirstObjectByType<XROrigin>()?.Camera;
+                subtitlePanel = new WorldTextPanel(transform, "Story Subtitles", 625f, false, maxHeight: 205f);
+            }
             SetSubtitleVisible(false);
+        }
+
+        private void LateUpdate()
+        {
+            if (subtitlePanel == null) return;
+            subtitlePanel.SetRendering(!PauseMenu.IsOpen);
+            Camera camera = playerCamera != null ? playerCamera : Camera.main;
+            if (camera == null) return;
+
+            Transform view = camera.transform;
+            subtitlePanel.Place(view.position + view.forward * 0.90f - view.up * 0.20f, camera, 0.00110f);
+        }
+
+        public void SetVoiceVolume(float volume)
+        {
+            if (voiceAudioSource != null) voiceAudioSource.volume = Mathf.Clamp01(volume);
+        }
+
+        public void SetPrompt(string text)
+        {
+            prompt = text;
+            if (!IsPlaying) ShowPrompt();
         }
 
         /// <summary>Plays a single dialogue line and invokes an optional callback when finished.</summary>
@@ -112,7 +144,7 @@ namespace XRFixIt.Story
             }
 
             IsPlaying = false;
-            SetSubtitleVisible(false);
+            ShowPrompt();
             if (backsoundManager != null) backsoundManager.SetDucking(false);
         }
 
@@ -141,7 +173,7 @@ namespace XRFixIt.Story
             }
 
             IsPlaying = false;
-            SetSubtitleVisible(false);
+            ShowPrompt();
             if (backsoundManager != null) backsoundManager.SetDucking(false);
             playbackCoroutine = null;
 
@@ -152,13 +184,26 @@ namespace XRFixIt.Story
         private void ShowSubtitle(DialogueLine line)
         {
             SetSubtitleVisible(true);
-            if (speakerLabel != null) speakerLabel.text = line.speakerName;
-            if (subtitleLabel != null) subtitleLabel.text = line.subtitleText;
+            ShowText(line.speakerName, line.subtitleText);
+        }
+
+        private void ShowPrompt()
+        {
+            SetSubtitleVisible(!string.IsNullOrWhiteSpace(prompt));
+            ShowText(null, prompt);
+        }
+
+        private void ShowText(string speaker, string subtitle)
+        {
+            if (speakerLabel != null) speakerLabel.text = speaker;
+            if (subtitleLabel != null) subtitleLabel.text = subtitle;
+            subtitlePanel?.Show(string.IsNullOrWhiteSpace(speaker) ? subtitle : $"<b>{speaker}</b>\n{subtitle}");
         }
 
         private void SetSubtitleVisible(bool visible)
         {
             if (subtitleRoot != null) subtitleRoot.SetActive(visible);
+            if (!visible) subtitlePanel?.Show(null);
         }
     }
 }

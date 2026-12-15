@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
@@ -87,6 +88,15 @@ namespace XRFixIt.XR
         /// <summary>True while the sit or stand animation is playing.</summary>
         public bool IsTransitioning => State == SeatState.Sitting || State == SeatState.StandingUp;
 
+        /// <summary>Anchor transform for the seated eye position and forward facing direction.</summary>
+        public Transform SeatEyeAnchor => seatEyeAnchor;
+
+        /// <summary>True while an external view controller (e.g. top-down laptop inspect) owns camera placement.</summary>
+        public bool IsCameraOverrideActive { get; private set; }
+
+        /// <summary>Raised just before sitting down or standing up begins.</summary>
+        public event Action OnSeatStateChanging;
+
         private bool CanAnimate =>
             isActiveAndEnabled && xrOrigin != null && xrOrigin.Camera != null && seatEyeAnchor != null && standAnchor != null;
 
@@ -135,6 +145,7 @@ namespace XRFixIt.XR
 
         private void Update()
         {
+            if (PauseMenu.IsOpen) return;
             if (CheckXrControllerToggle())
             {
                 ToggleSeat();
@@ -160,7 +171,7 @@ namespace XRFixIt.XR
         /// <summary>Toggles between seated and standing, ignoring requests during an animation or cooldown.</summary>
         public void ToggleSeat()
         {
-            if (IsTransitioning || Time.unscaledTime - lastToggleTime < toggleCooldown)
+            if (PauseMenu.IsOpen || IsTransitioning || Time.unscaledTime - lastToggleTime < toggleCooldown)
             {
                 return;
             }
@@ -170,11 +181,25 @@ namespace XRFixIt.XR
             else SitDown();
         }
 
+        /// <summary>Temporarily yields seated head tethering to an external camera controller.</summary>
+        public void SetCameraOverride(bool active)
+        {
+            IsCameraOverrideActive = active;
+        }
+
+        /// <summary>Pauses or resumes standing locomotion without changing seated state.</summary>
+        public void SetExternalLocomotionPause(bool paused)
+        {
+            if (IsSeated) return;
+            SetLocomotionEnabled(!paused);
+        }
+
         /// <summary>Starts sitting down on the chair (animated unless <paramref name="instant"/>).</summary>
         public void SitDown(bool instant = false)
         {
             if (IsSeated && State != SeatState.StandingUp) return;
 
+            OnSeatStateChanging?.Invoke();
             StopTransition();
             if (instant || !CanAnimate)
             {
@@ -189,6 +214,7 @@ namespace XRFixIt.XR
         {
             if (State == SeatState.Standing || State == SeatState.StandingUp) return;
 
+            OnSeatStateChanging?.Invoke();
             StopTransition();
             if (instant || !CanAnimate)
             {
@@ -360,7 +386,7 @@ namespace XRFixIt.XR
         /// <summary>While seated the head may lean a little, but cannot leave the chair (simulator, headset or otherwise).</summary>
         private void HoldHeadToSeat()
         {
-            if (State != SeatState.Seated || xrOrigin == null || xrOrigin.Camera == null || seatEyeAnchor == null)
+            if (IsCameraOverrideActive || State != SeatState.Seated || xrOrigin == null || xrOrigin.Camera == null || seatEyeAnchor == null)
             {
                 return;
             }

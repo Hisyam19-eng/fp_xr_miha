@@ -1,0 +1,150 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1001000001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1001000002}
+  - component: {fileID: 1001000003}
+  - component: {fileID: 1001000004}
+  - component: {fileID: 1001000005}
+  m_Layer: 0
+  m_Name: Story_Audio_System
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1001000002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1001000001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1001000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1001000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2273d061f3e74ce1b181e03d651a0d24, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.Audio.BacksoundManager
+  wakeUpBgm: {fileID: 8300000, guid: af9f753ef37f466d9abe401a4227f16c, type: 3}
+  workingBgm: {fileID: 8300000, guid: 78f9162278c24f8cb1158a72ee9940e7, type: 3}
+  bgmVolume: 0.35
+  duckMultiplier: 0.45
+  crossfadeDuration: 1.5
+  duckFadeDuration: 0.25
+  playWakeUpOnStart: 1
+--- !u!114 &1001000004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1001000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2c785d1e5adc4819b5d61d0511002b9c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.Story.DialogueManager
+  voiceAudioSource: {fileID: 0}
+  backsoundManager: {fileID: 1001000003}
+  subtitleRoot: {fileID: 0}
+  speakerLabel: {fileID: 0}
+  subtitleLabel: {fileID: 0}
+--- !u!114 &1001000005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1001000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f12721318394289b35ea0e072c14d52, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.Story.StorySequenceController
+  missionManager: {fileID: 0}
+  chairSeatController: {fileID: 0}
+  dialogueManager: {fileID: 1001000004}
+  backsoundManager: {fileID: 1001000003}
+  doorKnockSource: {fileID: 0}
+  doorKnockClip: {fileID: 8300000, guid: 0886aff8af634839874e9482b5b6d689, type: 3}
+  doorKnockInterval: 3.5
+  doorReminderDelay: 12
+  doorAutoOpenTimeout: 8
+  playStoryOnStart: 1
+  requireDoorInteraction: 1
+  debugOpenDoorKey: 25
+  mihaWakeUpLine:
+    speakerName: Miha
+    subtitleText: Halo selamat siang.. gimana tidurmu hari ini? Nyenyak?? Ayo bangun, masih ada kerjaan dan laptop klien yang harus dikerjain..
+    voiceClip: {fileID: 8300000, guid: 72dc63154c314846a530dced1abf8674, type: 3}
+    postDelaySeconds: 0.4
+    fallbackReadDuration: 9.2
+  mihaDoorReminderLine:
+    speakerName: Miha
+    subtitleText: Eh, kayaknya ada yang ngetok pintu tuh. Coba dicek dulu, mungkin kliennya udah datang.
+    voiceClip: {fileID: 8300000, guid: 142b780c99514c3d9c72dc2c837f6011, type: 3}
+    postDelaySeconds: 0.4
+    fallbackReadDuration: 5.8
+  mihaReadyToStartLine:
+    speakerName: Miha
+    subtitleText: Sudah siap.. kita mulai!
+    voiceClip: {fileID: 8300000, guid: b18a97effc41462096f915e3d8021933, type: 3}
+    postDelaySeconds: 0.3
+    fallbackReadDuration: 2.1
+  mihaMissionDoneLine:
+    speakerName: Miha
+    subtitleText: Mantap! Laptopnya udah beres dan aman. Kerja bagus!
+    voiceClip: {fileID: 8300000, guid: 278a3fd490a74647b70edf553c342b78, type: 3}
+    postDelaySeconds: 0.4
+    fallbackReadDuration: 4.5
+  clientGreetingLine:
+    speakerName: Klien
+    subtitleText: Permisi, Kak! Maaf mengganggu istirahatnya, saya mau minta tolong servis laptop nih.
+    voiceClip: {fileID: 8300000, guid: 4043047e3b62403188dda768e663ffd5, type: 3}
+    postDelaySeconds: 0.35
+    fallbackReadDuration: 5.3
+  clientBatteryComplaintLine:
+    speakerName: Klien
+    subtitleText: Jadi gini, laptop saya baterainya udah drop parah. Baru dicabut dari charger sebentar aja langsung mati. Tolong diganti baterainya ya, Kak.
+    voiceClip: {fileID: 8300000, guid: 4f13010e6d454a10a874f4bf083f6bef, type: 3}
+    postDelaySeconds: 0.4
+    fallbackReadDuration: 8.9
+  clientRamComplaintLine:
+    speakerName: Klien
+    subtitleText: Jadi gini, laptop saya belakangan lemot banget buat buka banyak aplikasi sekaligus. Tolong ditambahin RAM-nya ya, Kak, biar nggak nge-lag lagi.
+    voiceClip: {fileID: 8300000, guid: 8468e7e40b4542c28f07efacdba20719, type: 3}
+    postDelaySeconds: 0.4
+    fallbackReadDuration: 8.6
+  clientPasteComplaintLine:
+    speakerName: Klien
+    subtitleText: Jadi gini, laptop saya gampang banget panas, kipasnya sampai kenceng banget terus tiba-tiba nge-lag. Kayaknya perlu di-repasta deh CPU-nya, tolong dicek ya, Kak.
+    voiceClip: {fileID: 8300000, guid: 76de0446e54541a580461bc0afaa2b1e, type: 3}
+    postDelaySeconds: 0.4
+    fallbackReadDuration: 10.6
+  clientThanksLine:
+    speakerName: Klien
+    subtitleText: Wah, makasih banyak ya, Kak! Laptopnya sekarang udah normal lagi. Sangat membantu!
+    voiceClip: {fileID: 8300000, guid: 5ab08785a8b14857b0c4d1791e61ede0, type: 3}
+    postDelaySeconds: 0.4
+    fallbackReadDuration: 5.8

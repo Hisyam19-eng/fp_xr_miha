@@ -37,6 +37,14 @@ namespace XRFixIt.Audio
         private float activeWeightA = 0f;
         private float activeWeightB = 0f;
 
+        public float MusicVolume => bgmVolume;
+
+        public void SetMusicVolume(float volume)
+        {
+            bgmVolume = Mathf.Clamp01(volume);
+            ApplyVolumes();
+        }
+
         private void Awake()
         {
             sourceA = CreateLoopingSource("BGM_Source_A");
@@ -93,6 +101,7 @@ namespace XRFixIt.Audio
             AudioSource source = child.AddComponent<AudioSource>();
             source.loop = true;
             source.playOnAwake = false;
+            source.ignoreListenerPause = true;
             source.spatialBlend = 0f;
             source.volume = 0f;
             return source;
