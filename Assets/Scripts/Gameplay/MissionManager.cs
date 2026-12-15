@@ -290,6 +290,159 @@ namespace XRFixIt.Gameplay
                    $"Langkah saat ini: {CurrentStepHint}";
         }
 
+        /// <summary>Live summary of the interactive cabinet, shelves, held spare part, and CPU paste state for Miha.</summary>
+        public string GetCabinetContextForAssistant()
+        {
+            string doorStatus = CabinetDoorController.IsAnyDoorOpen ? "terbuka" : "tertutup";
+            SparePartItem held = SparePartItem.GetCurrentlyHeldItem();
+            string heldText = held != null ? held.DisplayName : "tidak ada";
+            string pasteText = thermalPasteZone != null
+                ? thermalPasteZone.State switch
+                {
+                    ThermalPasteState.OldPaste => "pasta lama belum dibersihkan (klik/pilih area CPU setelah heatsink dilepas)",
+                    ThermalPasteState.Cleaned => "CPU sudah bersih, siap diolesi pasta termal baru dari lemari",
+                    ThermalPasteState.FreshPasteApplied => "pasta termal baru sudah dioleskan",
+                    _ => "tidak diketahui"
+                }
+                : "tidak tersedia";
+
+            return "Lokasi lemari: Lemari kayu berpintu dua berlabel 'STOK KOMPONEN' / 'LEMARI SPARE PART' berada di sebelah kiri meja kerja. " +
+                   "Susunan rak: Rak Atas = Pasta Termal CPU (suntikan), Rak Tengah = Modul RAM baru, Rak Bawah = Baterai laptop baru. " +
+                   "Cara pakai: klik/grab pintu lemari untuk membuka, ambil komponen dari rak (klik di Desktop atau grab di VR), lalu dekatkan/klik ke laptop di meja untuk memasang. " +
+                   $"Status pintu lemari saat ini: {doorStatus}. " +
+                   $"Komponen cadangan yang sedang dipegang user: {heldText}. " +
+                   $"Status pasta termal CPU: {pasteText}.";
+        }
+
+        /// <summary>
+        /// Resolves a world-space guidance target and step instruction when the active mission
+        /// currently waits for a cabinet door, spare part pickup, or CPU thermal paste action.
+        /// </summary>
+        public bool TryGetCabinetOrPasteGuidance(out Vector3 targetWorldPos, out string instruction)
+        {
+            targetWorldPos = Vector3.zero;
+            instruction = null;
+
+            if (Status != MissionStatus.InProgress || ActiveMission == null || disassemblyManager == null)
+            {
+                return false;
+            }
+
+            switch (ActiveMission.missionType)
+            {
+                case RepairMissionType.ReplaceBattery:
+                    return TryResolveReplacementCabinetGuidance(
+                        batteryPartName, SparePartType.Battery, "Baterai baru", "rak bawah",
+                        out targetWorldPos, out instruction);
+
+                case RepairMissionType.AddRam:
+                    return TryResolveReplacementCabinetGuidance(
+                        ramPartName, SparePartType.Ram, "Modul RAM baru", "rak tengah",
+                        out targetWorldPos, out instruction);
+
+                case RepairMissionType.ReplaceThermalPaste:
+                    return TryResolveThermalPasteGuidance(out targetWorldPos, out instruction);
+            }
+
+            return false;
+        }
+
+        private bool TryResolveReplacementCabinetGuidance(
+            string partName,
+            SparePartType spareType,
+            string partLabel,
+            string shelfLabel,
+            out Vector3 targetWorldPos,
+            out string instruction)
+        {
+            targetWorldPos = Vector3.zero;
+            instruction = null;
+
+            LaptopDisassemblyPart laptopPart = disassemblyManager.FindPartByName(partName);
+            if (laptopPart == null || !laptopPart.IsRemoved || laptopPart.HasNewReplacement)
+            {
+                return false;
+            }
+
+            SparePartItem held = SparePartItem.GetCurrentlyHeldItem();
+            if (held != null && held.PartType == spareType)
+            {
+                targetWorldPos = disassemblyManager.transform.position + Vector3.up * 0.04f;
+                instruction = $"Bawa dan pasang {partLabel} ke laptop di meja.";
+                return true;
+            }
+
+            if (!CabinetDoorController.IsAnyDoorOpen && CabinetDoorController.ActiveDoors.Count > 0)
+            {
+                CabinetDoorController door = CabinetDoorController.ActiveDoors[0];
+                if (door != null)
+                {
+                    targetWorldPos = door.WorldCenter;
+                    instruction = $"Buka lemari stok komponen, lalu ambil {partLabel} di {shelfLabel}.";
+                    return true;
+                }
+            }
+
+            SparePartItem available = SparePartItem.FindAvailableByType(spareType);
+            if (available != null)
+            {
+                targetWorldPos = available.WorldCenter;
+                instruction = $"Ambil {partLabel} dari {shelfLabel} lemari, lalu pasang ke laptop.";
+                return true;
+            }
+
+            return false;
+        }
+
+        private bool TryResolveThermalPasteGuidance(out Vector3 targetWorldPos, out string instruction)
+        {
+            targetWorldPos = Vector3.zero;
+            instruction = null;
+
+            LaptopDisassemblyPart heatsink = disassemblyManager.FindPartByName(heatsinkPartName);
+            if (heatsink == null || !heatsink.IsRemoved || thermalPasteZone == null ||
+                thermalPasteZone.State == ThermalPasteState.FreshPasteApplied)
+            {
+                return false;
+            }
+
+            if (thermalPasteZone.State == ThermalPasteState.OldPaste)
+            {
+                targetWorldPos = thermalPasteZone.InteractionWorldPosition;
+                instruction = "Bersihkan pasta termal lama pada area CPU (klik atau pilih area CPU).";
+                return true;
+            }
+
+            SparePartItem held = SparePartItem.GetCurrentlyHeldItem();
+            if (held != null && held.PartType == SparePartType.ThermalPaste)
+            {
+                targetWorldPos = thermalPasteZone.InteractionWorldPosition;
+                instruction = "Oleskan Pasta Termal baru ke area CPU pada laptop.";
+                return true;
+            }
+
+            if (!CabinetDoorController.IsAnyDoorOpen && CabinetDoorController.ActiveDoors.Count > 0)
+            {
+                CabinetDoorController door = CabinetDoorController.ActiveDoors[0];
+                if (door != null)
+                {
+                    targetWorldPos = door.WorldCenter;
+                    instruction = "Buka lemari stok komponen, lalu ambil Pasta Termal CPU di rak atas.";
+                    return true;
+                }
+            }
+
+            SparePartItem available = SparePartItem.FindAvailableByType(SparePartType.ThermalPaste);
+            if (available != null)
+            {
+                targetWorldPos = available.WorldCenter;
+                instruction = "Ambil Pasta Termal CPU dari rak atas lemari, lalu oleskan ke CPU.";
+                return true;
+            }
+
+            return false;
+        }
+
         public LaptopDisassemblyPart GetGuidanceTarget(out bool installing)
         {
             installing = false;

@@ -175,11 +175,6 @@ namespace XRFixIt.XR
                 }
             }
 
-            if (missionManager != null && missionManager.RequiresCabinetActionBeforeReinstall(part, out reason))
-            {
-                return false;
-            }
-
             if (part.RequiresScrewdriver && DesktopFallbackLocomotion.IsXRDisplayActive())
             {
                 if (screwdriver == null) screwdriver = FindAnyObjectByType<ScrewdriverTool>();

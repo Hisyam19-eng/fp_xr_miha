@@ -1,9 +1,11 @@
 using System;
+using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using XRFixIt.Story;
 using XRFixIt.XR;
 
 namespace XRFixIt.Gameplay
@@ -35,11 +37,27 @@ namespace XRFixIt.Gameplay
         [SerializeField] private bool requireCleaningBeforeApply = true;
         [SerializeField] private float desktopInteractDistance = 3.5f;
 
+        private XROrigin xrOrigin;
+        private StorySequenceController story;
+
         /// <summary>Current thermal paste state on the CPU.</summary>
         public ThermalPasteState State { get; private set; } = ThermalPasteState.OldPaste;
 
+        /// <summary>World-space position of the CPU thermal paste spot (for Miha guidance and syringe snap).</summary>
+        public Vector3 InteractionWorldPosition
+        {
+            get
+            {
+                if (pasteInteractionCollider != null) return pasteInteractionCollider.bounds.center;
+                if (oldPasteVisual != null) return oldPasteVisual.transform.position;
+                return transform.position;
+            }
+        }
+
         /// <summary>Raised whenever the thermal paste state changes.</summary>
         public event Action<ThermalPasteState> OnPasteStateChanged;
+
+        private bool CanInteract => !PauseMenu.IsOpen && (story == null || story.CanUseWorkbench);
 
         private void Awake()
         {
@@ -47,6 +65,8 @@ namespace XRFixIt.Gameplay
             {
                 disassemblyManager = GetComponentInParent<LaptopDisassemblyManager>();
             }
+            xrOrigin = FindAnyObjectByType<XROrigin>();
+            story = FindAnyObjectByType<StorySequenceController>();
             RefreshVisuals();
         }
 
@@ -56,6 +76,12 @@ namespace XRFixIt.Gameplay
             {
                 pasteInteractable.selectEntered.AddListener(OnPasteZoneSelected);
             }
+            if (disassemblyManager != null)
+            {
+                disassemblyManager.OnPartRemoved += HandlePartStateChanged;
+                disassemblyManager.OnPartInstalled += HandlePartStateChanged;
+            }
+            RefreshInteractionCollider();
         }
 
         private void OnDisable()
@@ -64,10 +90,16 @@ namespace XRFixIt.Gameplay
             {
                 pasteInteractable.selectEntered.RemoveListener(OnPasteZoneSelected);
             }
+            if (disassemblyManager != null)
+            {
+                disassemblyManager.OnPartRemoved -= HandlePartStateChanged;
+                disassemblyManager.OnPartInstalled -= HandlePartStateChanged;
+            }
         }
 
         private void Update()
         {
+            if (!CanInteract) return;
             if (DesktopFallbackLocomotion.IsXRDisplayActive()) return;
             if (SparePartItem.ActiveDesktopHeldItem != null) return;
             if (State != ThermalPasteState.OldPaste || !IsCpuExposed()) return;
@@ -76,7 +108,7 @@ namespace XRFixIt.Gameplay
             if (mouse == null || !mouse.leftButton.wasPressedThisFrame) return;
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
 
-            Camera cam = Camera.main;
+            Camera cam = xrOrigin != null && xrOrigin.Camera != null ? xrOrigin.Camera : Camera.main;
             if (cam == null) return;
 
             Ray ray = cam.ScreenPointToRay(mouse.position.ReadValue());
@@ -92,22 +124,6 @@ namespace XRFixIt.Gameplay
                     disassemblyManager?.ShowFeedback("Pasta termal lama dibersihkan! Ambil Pasta Termal dari lemari.");
                 }
             }
-        }
-
-        private void OnPasteZoneSelected(SelectEnterEventArgs _)
-        {
-            if (CleanOldPaste())
-            {
-                disassemblyManager?.ShowFeedback("Pasta termal lama dibersihkan! Ambil Pasta Termal dari lemari.");
-            }
-        }
-
-        private bool IsPasteZoneHit(Collider hitCol)
-        {
-            if (hitCol == null) return false;
-            if (pasteInteractionCollider != null && hitCol == pasteInteractionCollider) return true;
-            if (oldPasteVisual != null && hitCol.transform.IsChildOf(oldPasteVisual.transform)) return true;
-            return false;
         }
 
         /// <summary>True when the heatsink is removed so the CPU die is exposed.</summary>
@@ -143,6 +159,28 @@ namespace XRFixIt.Gameplay
             SetState(ThermalPasteState.OldPaste);
         }
 
+        private void OnPasteZoneSelected(SelectEnterEventArgs _)
+        {
+            if (!CanInteract) return;
+            if (CleanOldPaste())
+            {
+                disassemblyManager?.ShowFeedback("Pasta termal lama dibersihkan! Ambil Pasta Termal dari lemari.");
+            }
+        }
+
+        private void HandlePartStateChanged(LaptopDisassemblyPart _)
+        {
+            RefreshInteractionCollider();
+        }
+
+        private bool IsPasteZoneHit(Collider hitCol)
+        {
+            if (hitCol == null) return false;
+            if (pasteInteractionCollider != null && hitCol == pasteInteractionCollider) return true;
+            if (oldPasteVisual != null && hitCol.transform.IsChildOf(oldPasteVisual.transform)) return true;
+            return false;
+        }
+
         private void SetState(ThermalPasteState newState)
         {
             if (State == newState) return;
@@ -160,6 +198,16 @@ namespace XRFixIt.Gameplay
             if (freshPasteVisual != null)
             {
                 freshPasteVisual.SetActive(State == ThermalPasteState.FreshPasteApplied);
+            }
+            RefreshInteractionCollider();
+        }
+
+        private void RefreshInteractionCollider()
+        {
+            if (pasteInteractionCollider != null)
+            {
+                // Only enable when the heatsink is removed so it never blocks unscrewing/removing the heatsink.
+                pasteInteractionCollider.enabled = IsCpuExposed() && State != ThermalPasteState.FreshPasteApplied;
             }
         }
     }

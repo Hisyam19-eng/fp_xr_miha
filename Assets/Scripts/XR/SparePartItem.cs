@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -6,6 +8,7 @@ using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 using XRFixIt.Gameplay;
+using XRFixIt.Story;
 
 namespace XRFixIt.XR
 {
@@ -29,9 +32,48 @@ namespace XRFixIt.XR
     public class SparePartItem : MonoBehaviour
     {
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+        private static readonly List<SparePartItem> RegisteredItems = new List<SparePartItem>();
+
+        /// <summary>All currently active spare part items in the scene.</summary>
+        public static IReadOnlyList<SparePartItem> ActiveItems => RegisteredItems;
 
         /// <summary>Currently carried spare part in non-VR Desktop mode (if any).</summary>
         public static SparePartItem ActiveDesktopHeldItem { get; private set; }
+
+        /// <summary>Returns any spare part currently held in VR or Desktop mode, or null.</summary>
+        public static SparePartItem GetCurrentlyHeldItem()
+        {
+            if (ActiveDesktopHeldItem != null && !ActiveDesktopHeldItem.isConsumed)
+            {
+                return ActiveDesktopHeldItem;
+            }
+            for (int i = 0; i < RegisteredItems.Count; i++)
+            {
+                SparePartItem item = RegisteredItems[i];
+                if (item != null && !item.isConsumed && item.IsHeld)
+                {
+                    return item;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>Finds an available (unconsumed) spare part of the requested type on the cabinet shelves.</summary>
+        public static SparePartItem FindAvailableByType(SparePartType type)
+        {
+            for (int i = 0; i < RegisteredItems.Count; i++)
+            {
+                SparePartItem item = RegisteredItems[i];
+                if (item != null && !item.isConsumed && item.partType == type)
+                {
+                    return item;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>Raised whenever any spare part is picked up, returned, or applied (used by Miha guidance).</summary>
+        public static event Action<SparePartItem> OnAnyItemStateChanged;
 
         [Header("Identity")]
         [SerializeField] private SparePartType partType = SparePartType.Other;
@@ -50,6 +92,7 @@ namespace XRFixIt.XR
         [SerializeField] private float laptopApplyRadius = 0.28f;
         [SerializeField] private float desktopInteractDistance = 3.5f;
         [SerializeField] private Vector3 desktopHoldOffset = new Vector3(0.22f, -0.18f, 0.45f);
+        [SerializeField] private Vector3 inspectHoldOffset = new Vector3(0.10f, -0.08f, 0.22f);
         [SerializeField] private Color hoverEmissionColor = new Color(0.15f, 0.58f, 0.42f, 1f);
         [SerializeField] private float hapticAmplitude = 0.28f;
         [SerializeField] private float hapticDuration = 0.06f;
@@ -71,6 +114,9 @@ namespace XRFixIt.XR
         private float lastAttemptFeedbackTime = -10f;
         private MaterialPropertyBlock propertyBlock;
         private Collider[] itemColliders;
+        private XROrigin xrOrigin;
+        private StorySequenceController story;
+        private LaptopTopDownInspectController inspectController;
 
         /// <summary>Type of spare part represented by this item.</summary>
         public SparePartType PartType => partType;
@@ -81,8 +127,26 @@ namespace XRFixIt.XR
         /// <summary>True when held by either a VR interactor or Desktop carry mode.</summary>
         public bool IsHeld => (grabInteractable != null && grabInteractable.isSelected) || isDesktopHeld;
 
+        /// <summary>True after this spare part has been installed/consumed into the laptop.</summary>
+        public bool IsConsumed => isConsumed;
+
+        /// <summary>World-space center of this spare part (for Miha guidance marker).</summary>
+        public Vector3 WorldCenter
+        {
+            get
+            {
+                if (itemColliders != null && itemColliders.Length > 0 && itemColliders[0] != null)
+                {
+                    return itemColliders[0].bounds.center;
+                }
+                return transform.position;
+            }
+        }
+
         /// <summary>Raised when this spare part is successfully applied/installed onto the laptop.</summary>
         public event Action<SparePartItem> OnAppliedToLaptop;
+
+        private bool CanInteract => !PauseMenu.IsOpen && (story == null || story.CanUseWorkbench);
 
         private void Awake()
         {
@@ -108,6 +172,7 @@ namespace XRFixIt.XR
 
         private void OnEnable()
         {
+            if (!RegisteredItems.Contains(this)) RegisteredItems.Add(this);
             if (grabInteractable != null)
             {
                 grabInteractable.hoverEntered.AddListener(OnHoverEntered);
@@ -125,6 +190,7 @@ namespace XRFixIt.XR
 
         private void OnDisable()
         {
+            RegisteredItems.Remove(this);
             SetHighlight(false);
             if (isDesktopHeld && ActiveDesktopHeldItem == this)
             {
@@ -150,20 +216,32 @@ namespace XRFixIt.XR
         {
             if (isConsumed) return;
 
+            if (PauseMenu.IsOpen)
+            {
+                desktopClickStartedOnItem = false;
+                return;
+            }
+
             if (isDesktopHeld)
             {
                 UpdateDesktopHeldPose();
-                HandleDesktopHeldActions();
+                if (CanInteract)
+                {
+                    HandleDesktopHeldActions();
+                }
                 return;
             }
 
             if (grabInteractable != null && grabInteractable.isSelected)
             {
-                CheckProximityApplyToLaptop();
+                if (CanInteract)
+                {
+                    CheckProximityApplyToLaptop();
+                }
                 return;
             }
 
-            if (!DesktopFallbackLocomotion.IsXRDisplayActive())
+            if (CanInteract && !DesktopFallbackLocomotion.IsXRDisplayActive())
             {
                 HandleDesktopPickupClick();
             }
@@ -184,6 +262,7 @@ namespace XRFixIt.XR
         {
             if (!shelfPoseCaptured) return;
 
+            bool wasHeld = isDesktopHeld;
             ReleaseDesktopHold();
             isConsumed = false;
             SetVisualsAndCollidersActive(true);
@@ -193,13 +272,15 @@ namespace XRFixIt.XR
             transform.localRotation = shelfLocalRotation;
             transform.localScale = shelfLocalScale;
             ParkOnShelfKinematic();
+
+            if (wasHeld) OnAnyItemStateChanged?.Invoke(this);
         }
 
         /// <summary>Attempts to apply/install this spare part to the laptop if the laptop is ready.</summary>
         public bool TryApplyToLaptop(IXRInteractor interactor = null)
         {
             ResolveSceneReferences();
-            if (disassemblyManager == null || isConsumed) return false;
+            if (!CanInteract || disassemblyManager == null || isConsumed) return false;
 
             switch (partType)
             {
@@ -231,7 +312,6 @@ namespace XRFixIt.XR
             bool missionAccepted = notifyMission != null && notifyMission();
             if (!missionAccepted)
             {
-                // Still allow free-play replacement if no conflicting mission is active
                 if (missionManager != null && missionManager.Status == MissionStatus.InProgress)
                 {
                     ShowThrottledFeedback($"Misi aktif bukan mengganti {targetPartName}.");
@@ -240,7 +320,6 @@ namespace XRFixIt.XR
                 laptopPart.MarkReplacedWithNew(true);
             }
 
-            // Automatically seat the newly replaced part back onto the laptop if unobstructed
             if (disassemblyManager.CanInstall(laptopPart, out _))
             {
                 disassemblyManager.TryInteract(laptopPart, interactor);
@@ -258,6 +337,7 @@ namespace XRFixIt.XR
             {
                 ReturnToShelf();
             }
+            OnAnyItemStateChanged?.Invoke(this);
             return true;
         }
 
@@ -292,6 +372,7 @@ namespace XRFixIt.XR
             SendHaptic(interactor);
             OnAppliedToLaptop?.Invoke(this);
             ReturnToShelf();
+            OnAnyItemStateChanged?.Invoke(this);
             return true;
         }
 
@@ -312,19 +393,9 @@ namespace XRFixIt.XR
             ResolveSceneReferences();
             if (disassemblyManager != null)
             {
-                if (partType == SparePartType.Battery)
+                if (partType == SparePartType.ThermalPaste && thermalPasteZone != null)
                 {
-                    LaptopDisassemblyPart p = disassemblyManager.FindPartByName("Baterai");
-                    if (p != null) return disassemblyManager.transform.position;
-                }
-                else if (partType == SparePartType.Ram)
-                {
-                    LaptopDisassemblyPart p = disassemblyManager.FindPartByName("Modul RAM");
-                    if (p != null) return disassemblyManager.transform.position;
-                }
-                else if (partType == SparePartType.ThermalPaste && thermalPasteZone != null)
-                {
-                    return thermalPasteZone.transform.position;
+                    return thermalPasteZone.InteractionWorldPosition;
                 }
                 return disassemblyManager.transform.position;
             }
@@ -370,6 +441,7 @@ namespace XRFixIt.XR
             }
             SetCollidersEnabled(false);
             disassemblyManager?.ShowFeedback($"Membawa {DisplayName}. Klik laptop untuk memasang atau tekan R untuk mengembalikan.");
+            OnAnyItemStateChanged?.Invoke(this);
         }
 
         private void ReleaseDesktopHold()
@@ -385,11 +457,13 @@ namespace XRFixIt.XR
 
         private void UpdateDesktopHeldPose()
         {
-            Camera cam = Camera.main;
+            Camera cam = ResolveCamera();
             if (cam == null) return;
 
+            bool inspecting = inspectController != null && inspectController.IsInspecting;
+            Vector3 offset = inspecting ? inspectHoldOffset : desktopHoldOffset;
             Transform camT = cam.transform;
-            Vector3 desiredPos = camT.TransformPoint(desktopHoldOffset);
+            Vector3 desiredPos = camT.TransformPoint(offset);
             Quaternion desiredRot = camT.rotation * Quaternion.Euler(10f, -25f, 0f);
             transform.position = Vector3.Lerp(transform.position, desiredPos, Time.deltaTime * 16f);
             transform.rotation = Quaternion.Slerp(transform.rotation, desiredRot, Time.deltaTime * 16f);
@@ -408,7 +482,7 @@ namespace XRFixIt.XR
             Mouse mouse = Mouse.current;
             if (mouse == null || !mouse.leftButton.wasPressedThisFrame || IsPointerOverUi()) return;
 
-            Camera cam = Camera.main;
+            Camera cam = ResolveCamera();
             if (cam == null) return;
 
             Ray ray = cam.ScreenPointToRay(mouse.position.ReadValue());
@@ -417,14 +491,12 @@ namespace XRFixIt.XR
                 return;
             }
 
-            // Clicking the laptop applies the held spare part
             if (disassemblyManager != null && (hit.transform == disassemblyManager.transform || hit.transform.IsChildOf(disassemblyManager.transform)))
             {
                 TryApplyToLaptop();
                 return;
             }
 
-            // Clicking a cabinet shelf returns the item to the cabinet
             if (shelfParent != null && (hit.transform == shelfParent || hit.transform.IsChildOf(shelfParent)))
             {
                 ReturnToShelf();
@@ -476,11 +548,20 @@ namespace XRFixIt.XR
             if (missionManager == null) missionManager = FindAnyObjectByType<MissionManager>();
             if (disassemblyManager == null) disassemblyManager = FindAnyObjectByType<LaptopDisassemblyManager>();
             if (thermalPasteZone == null) thermalPasteZone = FindAnyObjectByType<ThermalPasteZone>();
+            if (xrOrigin == null) xrOrigin = FindAnyObjectByType<XROrigin>();
+            if (story == null) story = FindAnyObjectByType<StorySequenceController>();
+            if (inspectController == null) inspectController = FindAnyObjectByType<LaptopTopDownInspectController>();
+        }
+
+        private Camera ResolveCamera()
+        {
+            if (xrOrigin != null && xrOrigin.Camera != null) return xrOrigin.Camera;
+            return Camera.main;
         }
 
         private bool IsRayHittingThisItem(Vector2 screenPos)
         {
-            Camera cam = Camera.main;
+            Camera cam = ResolveCamera();
             if (cam == null) return false;
 
             Ray ray = cam.ScreenPointToRay(screenPos);
@@ -506,7 +587,7 @@ namespace XRFixIt.XR
 
         private void OnHoverEntered(HoverEnterEventArgs args)
         {
-            if (!IsHeld) SetHighlight(true);
+            if (CanInteract && !IsHeld) SetHighlight(true);
         }
 
         private void OnHoverExited(HoverExitEventArgs args)
@@ -522,15 +603,15 @@ namespace XRFixIt.XR
             SetHighlight(false);
             SendHaptic(args.interactorObject);
             disassemblyManager?.ShowFeedback($"Mengambil {DisplayName}. Dekatkan ke laptop untuk memasang.");
+            OnAnyItemStateChanged?.Invoke(this);
         }
 
         private void OnSelectExited(SelectExitEventArgs args)
         {
             if (isConsumed) return;
 
-            // Check if released right over the laptop
             Vector3 targetPos = GetLaptopTargetPosition();
-            if ((transform.position - targetPos).sqrMagnitude <= (laptopApplyRadius * 1.25f) * (laptopApplyRadius * 1.25f))
+            if (CanInteract && (transform.position - targetPos).sqrMagnitude <= (laptopApplyRadius * 1.25f) * (laptopApplyRadius * 1.25f))
             {
                 if (TryApplyToLaptop(args.interactorObject))
                 {
@@ -538,10 +619,10 @@ namespace XRFixIt.XR
                 }
             }
 
-            // If released back near its shelf spot, neatly snap it onto the shelf
             if (shelfPoseCaptured && (transform.position - shelfWorldPosition).sqrMagnitude <= 0.35f * 0.35f)
             {
                 ReturnToShelf();
+                OnAnyItemStateChanged?.Invoke(this);
                 return;
             }
 
@@ -550,6 +631,7 @@ namespace XRFixIt.XR
                 itemRigidbody.isKinematic = false;
                 itemRigidbody.useGravity = true;
             }
+            OnAnyItemStateChanged?.Invoke(this);
         }
 
         private void SendHaptic(IXRInteractor interactor)

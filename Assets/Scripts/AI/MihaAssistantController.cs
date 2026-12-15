@@ -76,6 +76,7 @@ namespace XRFixIt.AI
         private WorldTextPanel speechBubble;
         private RectTransform targetMarker;
         private LaptopDisassemblyPart guidanceTarget;
+        private Vector3? customGuidanceWorldPos;
         private Vector3 homePosition;
         private Vector3 followAnchorPosition;
         private Vector3 followVelocity;
@@ -123,6 +124,8 @@ namespace XRFixIt.AI
                 disassemblyManager.OnPartRemoved += QueueGuidance;
                 disassemblyManager.OnPartInstalled += QueueGuidance;
             }
+            CabinetDoorController.OnAnyDoorStateChanged += QueueCabinetDoorGuidance;
+            SparePartItem.OnAnyItemStateChanged += QueueSparePartGuidance;
             guidancePending = true;
         }
 
@@ -134,6 +137,8 @@ namespace XRFixIt.AI
                 disassemblyManager.OnPartRemoved -= QueueGuidance;
                 disassemblyManager.OnPartInstalled -= QueueGuidance;
             }
+            CabinetDoorController.OnAnyDoorStateChanged -= QueueCabinetDoorGuidance;
+            SparePartItem.OnAnyItemStateChanged -= QueueSparePartGuidance;
             StopAllCoroutines();
             CancelVoiceTurn();
         }
@@ -197,10 +202,12 @@ namespace XRFixIt.AI
         private void LateUpdate()
         {
             Camera camera = ResolveCamera();
-            if (guidanceTarget != null && (guidanceTarget.IsAnimating || Time.unscaledTime >= guidanceUntil))
+            bool hasMarkerTarget = guidanceTarget != null || customGuidanceWorldPos.HasValue;
+            if (hasMarkerTarget && ((guidanceTarget != null && guidanceTarget.IsAnimating) || Time.unscaledTime >= guidanceUntil))
             {
                 ClearGuidance();
                 if (State == MihaAssistantState.Idle) SetSubtitle(BuildIdleHint());
+                hasMarkerTarget = false;
             }
 
             bool inspectingLaptop = inspectController != null && inspectController.IsActive;
@@ -211,9 +218,10 @@ namespace XRFixIt.AI
 
             UpdateSpeechBubblePlacement(camera, inspectingLaptop);
 
-            if (guidanceTarget != null && camera != null)
+            if (hasMarkerTarget && targetMarker != null && camera != null)
             {
-                Vector3 center = guidanceTarget.WorldCenter + Vector3.up * 0.028f;
+                Vector3 baseCenter = guidanceTarget != null ? guidanceTarget.WorldCenter : customGuidanceWorldPos.Value;
+                Vector3 center = baseCenter + Vector3.up * 0.028f;
                 Vector3 view = center - camera.transform.position;
                 if (view.sqrMagnitude > 0.001f)
                 {
@@ -639,10 +647,13 @@ namespace XRFixIt.AI
             string laptopContext = disassemblyManager != null
                 ? disassemblyManager.GetAssistantContextSummary()
                 : "Konteks laptop tidak tersedia.";
+            string cabinetContext = missionManager != null
+                ? missionManager.GetCabinetContextForAssistant()
+                : "Konteks lemari tidak tersedia.";
 
-            string fullSystem = $"{systemPersona}\nUtamakan langkah misi dan urutan komponen di bawah. " +
+            string fullSystem = $"{systemPersona}\nUtamakan langkah misi, lemari stok komponen, dan urutan komponen di bawah. " +
                 "Jawab dalam 1–2 kalimat pendek dan sarankan satu tindakan saja. Jika lokasi belum diketahui, katakan demikian. " +
-                $"\n\n[Misi Aktif]\n{missionContext}\n\n[Status Laptop Saat Ini]\n{laptopContext}";
+                $"\n\n[Misi Aktif]\n{missionContext}\n\n[Status Laptop Saat Ini]\n{laptopContext}\n\n[Status Lemari & Stok Komponen]\n{cabinetContext}";
             List<SumopodChatMessage> messages = new List<SumopodChatMessage>
             {
                 new SumopodChatMessage("system", fullSystem)
@@ -739,10 +750,12 @@ namespace XRFixIt.AI
             }
         }
 
+        private bool HasActiveGuidanceMarker => guidanceTarget != null || customGuidanceWorldPos.HasValue;
+
         private IEnumerator SpeakCurrentGuidance(string text)
         {
             State = MihaAssistantState.Thinking;
-            if (guidanceTarget != null) guidanceUntil = float.PositiveInfinity;
+            if (HasActiveGuidanceMarker) guidanceUntil = float.PositiveInfinity;
             AudioClip clip = null;
             yield return SumopodClient.TextToSpeechAsync(config, text, result => clip = result,
                 error => Debug.LogWarning($"[MihaAssistant] {error}"));
@@ -752,7 +765,7 @@ namespace XRFixIt.AI
             {
                 State = MihaAssistantState.Speaking;
                 generatedVoiceClip = clip;
-                if (guidanceTarget != null) guidanceUntil = Time.unscaledTime + clip.length + 1.5f;
+                if (HasActiveGuidanceMarker) guidanceUntil = Time.unscaledTime + clip.length + 1.5f;
                 voiceAudioSource.clip = clip;
                 voiceAudioSource.Play();
                 yield return new WaitWhile(() => voiceAudioSource != null && voiceAudioSource.isPlaying);
@@ -763,7 +776,7 @@ namespace XRFixIt.AI
                 Destroy(clip);
             }
 
-            if (guidanceTarget != null && float.IsPositiveInfinity(guidanceUntil))
+            if (HasActiveGuidanceMarker && float.IsPositiveInfinity(guidanceUntil))
                 guidanceUntil = Time.unscaledTime + 4f;
             State = MihaAssistantState.Idle;
             activeTurnRoutine = null;
@@ -779,38 +792,55 @@ namespace XRFixIt.AI
             }
 
             guidanceTarget = missionManager.GetGuidanceTarget(out bool installing);
+            customGuidanceWorldPos = null;
             guidanceUntil = Time.unscaledTime + 6f;
+
             if (guidanceTarget == null)
             {
+                if (missionManager.TryGetCabinetOrPasteGuidance(out Vector3 customPos, out string customInstruction))
+                {
+                    customGuidanceWorldPos = customPos;
+                    EnsureTargetMarker();
+                    targetMarker.gameObject.SetActive(true);
+                    SetSubtitle(customInstruction);
+                    return;
+                }
+
                 ClearGuidance();
                 SetSubtitle(missionManager.CurrentStepHint);
                 return;
             }
 
-            if (targetMarker == null)
-            {
-                var marker = new GameObject("Miha Target", typeof(RectTransform), typeof(Canvas));
-                targetMarker = (RectTransform)marker.transform;
-                targetMarker.SetParent(transform, false);
-                marker.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
-                targetMarker.localScale = Vector3.one * 0.015f / Mathf.Max(0.001f, transform.lossyScale.x);
-                var icon = new GameObject("Cyan Marker", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-                icon.transform.SetParent(targetMarker, false);
-                icon.rectTransform.sizeDelta = Vector2.one;
-                icon.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-                icon.color = new Color32(97, 238, 244, 255);
-                icon.raycastTarget = false;
-            }
+            EnsureTargetMarker();
             targetMarker.gameObject.SetActive(true);
             SetSubtitle($"{(installing ? "Pasang kembali" : "Lepas")} {guidanceTarget.DisplayName}.");
         }
 
+        private void EnsureTargetMarker()
+        {
+            if (targetMarker != null) return;
+            var marker = new GameObject("Miha Target", typeof(RectTransform), typeof(Canvas));
+            targetMarker = (RectTransform)marker.transform;
+            targetMarker.SetParent(transform, false);
+            marker.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+            targetMarker.localScale = Vector3.one * 0.015f / Mathf.Max(0.001f, transform.lossyScale.x);
+            var icon = new GameObject("Cyan Marker", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            icon.transform.SetParent(targetMarker, false);
+            icon.rectTransform.sizeDelta = Vector2.one;
+            icon.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            icon.color = new Color32(97, 238, 244, 255);
+            icon.raycastTarget = false;
+        }
+
         private void QueueGuidance(string _) => guidancePending = true;
         private void QueueGuidance(LaptopDisassemblyPart _) => guidancePending = true;
+        private void QueueCabinetDoorGuidance(CabinetDoorController _, bool __) => guidancePending = true;
+        private void QueueSparePartGuidance(SparePartItem _) => guidancePending = true;
 
         private void ClearGuidance()
         {
             guidanceTarget = null;
+            customGuidanceWorldPos = null;
             if (targetMarker != null) targetMarker.gameObject.SetActive(false);
         }
 

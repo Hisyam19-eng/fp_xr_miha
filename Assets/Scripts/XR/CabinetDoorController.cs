@@ -1,11 +1,14 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
+using XRFixIt.Story;
 
 namespace XRFixIt.XR
 {
@@ -18,6 +21,26 @@ namespace XRFixIt.XR
     public class CabinetDoorController : MonoBehaviour
     {
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+        private static readonly List<CabinetDoorController> RegisteredDoors = new List<CabinetDoorController>();
+
+        /// <summary>All currently active cabinet doors in the scene.</summary>
+        public static IReadOnlyList<CabinetDoorController> ActiveDoors => RegisteredDoors;
+
+        /// <summary>True when at least one cabinet door is currently open.</summary>
+        public static bool IsAnyDoorOpen
+        {
+            get
+            {
+                for (int i = 0; i < RegisteredDoors.Count; i++)
+                {
+                    if (RegisteredDoors[i] != null && RegisteredDoors[i].IsOpen) return true;
+                }
+                return false;
+            }
+        }
+
+        /// <summary>Raised whenever any cabinet door opens or closes (used by Miha guidance).</summary>
+        public static event Action<CabinetDoorController, bool> OnAnyDoorStateChanged;
 
         [Header("Hinge Settings")]
         [SerializeField] private Vector3 hingeAxis = Vector3.up;
@@ -44,18 +67,29 @@ namespace XRFixIt.XR
         private MaterialPropertyBlock propertyBlock;
         private bool desktopClickStartedOnDoor;
         private float desktopDragDistance;
+        private Collider doorCollider;
+        private XROrigin xrOrigin;
+        private StorySequenceController story;
 
         /// <summary>True when the door is open or swinging open.</summary>
         public bool IsOpen { get; private set; }
 
-        /// <summary>Raised whenever the door toggles open or closed.</summary>
+        /// <summary>World-space center of this door's collider (for guidance markers).</summary>
+        public Vector3 WorldCenter => doorCollider != null ? doorCollider.bounds.center : transform.position;
+
+        /// <summary>Raised whenever this door toggles open or closed.</summary>
         public event Action<CabinetDoorController, bool> OnDoorStateChanged;
+
+        private bool CanInteract => !PauseMenu.IsOpen && (story == null || story.CanUseWorkbench);
 
         private void Awake()
         {
             propertyBlock = new MaterialPropertyBlock();
             baseLocalRotation = transform.localRotation;
             currentAngle = closedAngle;
+            doorCollider = GetComponent<Collider>();
+            xrOrigin = FindAnyObjectByType<XROrigin>();
+            story = FindAnyObjectByType<StorySequenceController>();
 
             if (interactable == null)
             {
@@ -70,6 +104,7 @@ namespace XRFixIt.XR
 
         private void OnEnable()
         {
+            if (!RegisteredDoors.Contains(this)) RegisteredDoors.Add(this);
             if (interactable == null) return;
             interactable.hoverEntered.AddListener(OnHoverEntered);
             interactable.hoverExited.AddListener(OnHoverExited);
@@ -78,6 +113,7 @@ namespace XRFixIt.XR
 
         private void OnDisable()
         {
+            RegisteredDoors.Remove(this);
             SetHighlight(false);
             if (interactable == null) return;
             interactable.hoverEntered.RemoveListener(OnHoverEntered);
@@ -87,6 +123,12 @@ namespace XRFixIt.XR
 
         private void Update()
         {
+            if (!CanInteract)
+            {
+                desktopClickStartedOnDoor = false;
+                return;
+            }
+
             if (!DesktopFallbackLocomotion.IsXRDisplayActive())
             {
                 HandleDesktopClick();
@@ -96,6 +138,7 @@ namespace XRFixIt.XR
         /// <summary>Toggles the door between open and closed.</summary>
         public void ToggleDoor(IXRInteractor interactor = null)
         {
+            if (!CanInteract) return;
             SetOpen(!IsOpen, interactor);
         }
 
@@ -116,6 +159,7 @@ namespace XRFixIt.XR
             SendHaptic(interactor);
             PlayDoorSound(IsOpen);
             OnDoorStateChanged?.Invoke(this, IsOpen);
+            OnAnyDoorStateChanged?.Invoke(this, IsOpen);
         }
 
         private IEnumerator SwingToAngle(float targetAngle)
@@ -164,7 +208,7 @@ namespace XRFixIt.XR
 
         private bool IsRayHittingThisDoor(Vector2 screenPos)
         {
-            Camera cam = Camera.main;
+            Camera cam = ResolveCamera();
             if (cam == null) return false;
 
             Ray ray = cam.ScreenPointToRay(screenPos);
@@ -176,12 +220,21 @@ namespace XRFixIt.XR
             return hit.transform == transform || hit.transform.IsChildOf(transform);
         }
 
+        private Camera ResolveCamera()
+        {
+            if (xrOrigin != null && xrOrigin.Camera != null) return xrOrigin.Camera;
+            return Camera.main;
+        }
+
         private static bool IsPointerOverUi()
         {
             return EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
         }
 
-        private void OnHoverEntered(HoverEnterEventArgs args) => SetHighlight(true);
+        private void OnHoverEntered(HoverEnterEventArgs args)
+        {
+            if (CanInteract) SetHighlight(true);
+        }
 
         private void OnHoverExited(HoverExitEventArgs args)
         {
@@ -193,6 +246,7 @@ namespace XRFixIt.XR
 
         private void OnSelectEntered(SelectEnterEventArgs args)
         {
+            if (!CanInteract) return;
             ToggleDoor(args.interactorObject);
         }
 
@@ -223,7 +277,6 @@ namespace XRFixIt.XR
             {
                 Renderer r = highlightRenderers[i];
                 if (r == null) continue;
-                // Skip World-Space TMP/Canvas text renderers so labels stay crisp.
                 if (r.GetComponent<TMPro.TMP_Text>() != null) continue;
 
                 r.GetPropertyBlock(propertyBlock);
