@@ -11,6 +11,7 @@ namespace XRFixIt.XR
     {
         Installed,
         Removing,
+        AttachedToTool,
         Removed,
         Installing
     }
@@ -59,10 +60,13 @@ namespace XRFixIt.XR
         /// <summary>True when the part is fully seated in the laptop.</summary>
         public bool IsInstalled => State == DisassemblyPartState.Installed;
 
-        /// <summary>True when the part is resting in the removed-parts tray.</summary>
+        /// <summary>True when the part is resting in the removed-parts tray or desk.</summary>
         public bool IsRemoved => State == DisassemblyPartState.Removed;
 
-        /// <summary>True while animating between laptop and tray.</summary>
+        /// <summary>True while this screw is magnetically stuck to the screwdriver tip.</summary>
+        public bool IsAttachedToTool => State == DisassemblyPartState.AttachedToTool;
+
+        /// <summary>True while animating between laptop, tool, and desk/tray.</summary>
         public bool IsAnimating => State == DisassemblyPartState.Removing || State == DisassemblyPartState.Installing;
 
         /// <summary>Human-readable part name for status prompts.</summary>
@@ -91,6 +95,11 @@ namespace XRFixIt.XR
 
         /// <summary>World-space center of this part's collider (or transform).</summary>
         public Vector3 WorldCenter => PartCollider != null ? PartCollider.bounds.center : transform.position;
+
+        /// <summary>World-space position of this part's original installed seat on the laptop.</summary>
+        public Vector3 HomeWorldPosition => homeCaptured && homeParent != null
+            ? homeParent.TransformPoint(homeLocalPosition)
+            : WorldCenter;
 
         /// <summary>Raised when the part finishes animating into the removed-parts tray.</summary>
         public event Action<LaptopDisassemblyPart> OnRemovedCompleted;
@@ -157,13 +166,43 @@ namespace XRFixIt.XR
             transition = StartCoroutine(RemoveRoutine(trayRoot, trayLocalPos, trayLocalRot));
         }
 
-        /// <summary>Animates returning this part from the side tray back into its exact laptop seat.</summary>
+        /// <summary>Animates returning this part from the desk/tray or screwdriver tip back into its exact laptop seat.</summary>
         public void AnimateInstall()
         {
-            if (State != DisassemblyPartState.Removed) return;
+            if (State != DisassemblyPartState.Removed && State != DisassemblyPartState.AttachedToTool) return;
 
             StopTransition();
             transition = StartCoroutine(InstallRoutine());
+        }
+
+        /// <summary>Unscrews the part and attaches it magnetically to the screwdriver tip.</summary>
+        public void AnimateAttachToTool(Transform toolTip)
+        {
+            if (State != DisassemblyPartState.Installed || toolTip == null) return;
+            CaptureHomePose();
+            StopTransition();
+            transition = StartCoroutine(AttachToToolRoutine(toolTip));
+        }
+
+        /// <summary>Picks up a removed screw from the desk back onto the screwdriver tip.</summary>
+        public void PickUpFromDeskToTool(Transform toolTip)
+        {
+            if (State != DisassemblyPartState.Removed || toolTip == null) return;
+            StopTransition();
+            SetEmission(Color.black);
+            SetInteractiveEnabled(false);
+            transform.SetParent(toolTip, true);
+            transform.localPosition = Vector3.zero;
+            transform.localRotation = Quaternion.identity;
+            State = DisassemblyPartState.AttachedToTool;
+        }
+
+        /// <summary>Detaches a screw from the screwdriver tip and places it manually on the desk.</summary>
+        public void PlaceOnDeskAt(Transform deskParent, Vector3 worldPos, Quaternion worldRot)
+        {
+            if (State != DisassemblyPartState.AttachedToTool || deskParent == null) return;
+            StopTransition();
+            transition = StartCoroutine(PlaceOnDeskRoutine(deskParent, worldPos, worldRot));
         }
 
         private IEnumerator RemoveRoutine(Transform trayRoot, Vector3 trayLocalPos, Quaternion trayLocalRot)
@@ -249,9 +288,79 @@ namespace XRFixIt.XR
             transform.localPosition = homeLocalPosition;
             transform.localRotation = homeLocalRotation;
             transform.localScale = homeLocalScale;
+            SetInteractiveEnabled(true);
             State = DisassemblyPartState.Installed;
             transition = null;
             OnInstalledCompleted?.Invoke(this);
+        }
+
+        private IEnumerator AttachToToolRoutine(Transform toolTip)
+        {
+            State = DisassemblyPartState.Removing;
+            SetEmission(Color.black);
+            SetInteractiveEnabled(false);
+
+            Vector3 startPos = transform.position;
+            Quaternion startRot = transform.rotation;
+            Vector3 liftedPos = startPos + transform.up * (liftDistance * 0.7f);
+
+            float spinDuration = Mathf.Max(0.10f, animDuration * 0.45f);
+            for (float elapsed = 0f; elapsed < spinDuration; elapsed += Time.deltaTime)
+            {
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / spinDuration));
+                transform.position = Vector3.Lerp(startPos, liftedPos, t);
+                if (isScrew)
+                {
+                    transform.rotation = startRot * Quaternion.AngleAxis(-540f * t, Vector3.up);
+                }
+                yield return null;
+            }
+
+            transform.SetParent(toolTip, true);
+            Vector3 snapStartLocal = transform.localPosition;
+            Quaternion snapStartRot = transform.localRotation;
+            const float snapDuration = 0.12f;
+            for (float elapsed = 0f; elapsed < snapDuration; elapsed += Time.deltaTime)
+            {
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / snapDuration));
+                transform.localPosition = Vector3.Lerp(snapStartLocal, Vector3.zero, t);
+                transform.localRotation = Quaternion.Slerp(snapStartRot, Quaternion.identity, t);
+                yield return null;
+            }
+
+            transform.localPosition = Vector3.zero;
+            transform.localRotation = Quaternion.identity;
+            State = DisassemblyPartState.AttachedToTool;
+            transition = null;
+        }
+
+        private IEnumerator PlaceOnDeskRoutine(Transform deskParent, Vector3 worldPos, Quaternion worldRot)
+        {
+            State = DisassemblyPartState.Removing;
+            transform.SetParent(deskParent, true);
+
+            Vector3 startPos = transform.position;
+            Quaternion startRot = transform.rotation;
+            Vector3 startScale = transform.localScale;
+            Vector3 targetScale = Vector3.one * trayScale;
+
+            const float dropDuration = 0.14f;
+            for (float elapsed = 0f; elapsed < dropDuration; elapsed += Time.deltaTime)
+            {
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / dropDuration));
+                transform.position = Vector3.Lerp(startPos, worldPos, t);
+                transform.rotation = Quaternion.Slerp(startRot, worldRot, t);
+                transform.localScale = Vector3.Lerp(startScale, targetScale, t);
+                yield return null;
+            }
+
+            transform.position = worldPos;
+            transform.rotation = worldRot;
+            transform.localScale = targetScale;
+            SetInteractiveEnabled(true);
+            State = DisassemblyPartState.Removed;
+            transition = null;
+            OnRemovedCompleted?.Invoke(this);
         }
 
         private void CaptureHomePose()

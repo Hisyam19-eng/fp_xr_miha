@@ -35,6 +35,7 @@ namespace XRFixIt.XR
         [SerializeField] private float maxDistanceFromHome = 2.5f;
 
         private MaterialPropertyBlock propertyBlock;
+        private IXRInteractor holdingInteractor;
         private Vector3 homePosition;
         private Quaternion homeRotation;
         private bool hasHomePose;
@@ -45,11 +46,26 @@ namespace XRFixIt.XR
         /// <summary>True while the player holds Activate (trigger) while holding the screwdriver.</summary>
         public bool IsSpinning { get; private set; }
 
+        /// <summary>Screw currently magnetically attached to the tip of this screwdriver, if any.</summary>
+        public LaptopDisassemblyPart AttachedScrew { get; set; }
+
+        /// <summary>True when a screw is currently stuck to the screwdriver tip.</summary>
+        public bool HasAttachedScrew => AttachedScrew != null;
+
         /// <summary>World-space transform at the very tip of the screwdriver bit (+Z points forward).</summary>
         public Transform TipTransform => tipTransform;
 
         /// <summary>Ergonomic grip point aligned to the screwdriver shaft.</summary>
         public Transform AttachTransform => attachTransform;
+
+        /// <summary>Sends a haptic pulse to the controller currently holding the screwdriver.</summary>
+        public void SendHapticPulse(float amplitude, float duration)
+        {
+            if (holdingInteractor is XRBaseInputInteractor inputInteractor)
+            {
+                inputInteractor.SendHapticImpulse(amplitude, duration);
+            }
+        }
 
         private void Awake()
         {
@@ -147,12 +163,14 @@ namespace XRFixIt.XR
 
         private void OnSelectEntered(SelectEnterEventArgs args)
         {
+            holdingInteractor = args.interactorObject;
             SetHoverHighlight(false);
             SendHaptic(args.interactorObject);
         }
 
         private void OnSelectExited(SelectExitEventArgs args)
         {
+            if (holdingInteractor == args.interactorObject) holdingInteractor = null;
             IsSpinning = false;
             SendHaptic(args.interactorObject);
         }
