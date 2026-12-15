@@ -119,6 +119,7 @@ namespace XRFixIt.Story
         private bool doorOpened;
         private bool deskReadyTriggered;
         private Camera playerCamera;
+        private AudioClip previewDoorKnock;
 
         /// <summary>Current story phase.</summary>
         public StoryPhase CurrentPhase { get; private set; } = StoryPhase.WakeUp;
@@ -157,6 +158,11 @@ namespace XRFixIt.Story
             }
             if (doorInteractable != null) doorInteractable.selectEntered.RemoveListener(OnDoorSelected);
             StopDoorKnocking();
+        }
+
+        private void OnDestroy()
+        {
+            if (previewDoorKnock != null) Destroy(previewDoorKnock);
         }
 
         private void Start()
@@ -288,9 +294,10 @@ namespace XRFixIt.Story
 
             while (!doorOpened && CurrentPhase == StoryPhase.WaitingForDoor)
             {
-                if (doorKnockSource != null && doorKnockClip != null)
+                if (doorKnockSource != null)
                 {
-                    doorKnockSource.PlayOneShot(doorKnockClip);
+                    AudioClip clip = doorKnockClip != null ? doorKnockClip : GetPreviewDoorKnock();
+                    doorKnockSource.PlayOneShot(clip);
                 }
 
                 yield return new WaitForSeconds(Mathf.Max(1.5f, doorKnockInterval));
@@ -302,6 +309,32 @@ namespace XRFixIt.Story
                     dialogueManager.PlayLine(mihaDoorReminderLine);
                 }
             }
+        }
+
+        private AudioClip GetPreviewDoorKnock()
+        {
+            if (previewDoorKnock != null) return previewDoorKnock;
+
+            // Three short taps keep the door cue usable before the recorded effect arrives.
+            const int sampleRate = 16000;
+            const int spacing = 3520;
+            const int tapLength = 1920;
+            var samples = new float[2 * spacing + tapLength];
+            for (int tap = 0; tap < 3; tap++)
+            {
+                for (int i = 0; i < tapLength; i++)
+                {
+                    float time = i / (float)sampleRate;
+                    float envelope = Mathf.Min(time * 650f, 1f) * Mathf.Exp(-time * 50f);
+                    float tone = Mathf.Sin(2f * Mathf.PI * 154f * time)
+                               + 0.45f * Mathf.Sin(2f * Mathf.PI * 289f * time);
+                    samples[tap * spacing + i] = 0.38f * envelope * tone;
+                }
+            }
+
+            previewDoorKnock = AudioClip.Create("Preview Door Knock", samples.Length, 1, sampleRate, false);
+            previewDoorKnock.SetData(samples, 0);
+            return previewDoorKnock;
         }
 
         private void StartClientComplaintPhase()
