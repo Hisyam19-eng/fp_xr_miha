@@ -18,14 +18,17 @@ namespace XRFixIt.XR
     {
         private const string MusicPreference = "XRFixIt.MusicVolume";
         private const string VoicePreference = "XRFixIt.VoiceVolume";
-        private const float MenuDistance = 1.10f;
-        private const float MenuScale = 0.00132f;
-        private const float MenuRise = 0.18f;
+        private const float MenuDistance = 0.92f;
+        private const float MenuScale = 0.00122f;
+        private const float MenuRise = 0.10f;
+        private const float PanelWidth = 464f;
+        private const float PanelHeight = 364f;
         private static readonly Color PanelColor = new Color32(22, 36, 42, 255);
         private static readonly Color TrackColor = new Color32(46, 66, 74, 255);
         private static readonly Color AccentColor = new Color32(115, 224, 228, 255);
         private static readonly Color TextColor = new Color32(244, 248, 247, 255);
         private static PauseMenu activeMenu;
+        private static Material overlayUiMaterial;
 
         private readonly List<UnityEngine.XR.InputDevice> rightControllers =
             new List<UnityEngine.XR.InputDevice>();
@@ -112,15 +115,37 @@ namespace XRFixIt.XR
         private float FindMenuDistance(Transform view, Vector3 direction)
         {
             float distance = MenuDistance;
-            int count = Physics.RaycastNonAlloc(view.position, direction, menuSurfaceHits, MenuDistance,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < count; i++)
+            float halfW = PanelWidth * MenuScale * 0.55f;
+            float halfH = PanelHeight * MenuScale * 0.55f;
+
+            // Cast toward the center and all four panel corners so angled walls/corkboards never clip the edges.
+            Vector3[] cornerOffsets =
             {
-                RaycastHit hit = menuSurfaceHits[i];
-                if (xrOrigin != null && hit.transform.IsChildOf(xrOrigin.transform)) continue;
-                float depth = Vector3.Dot(hit.point - view.position, view.forward);
-                distance = Mathf.Min(distance, Mathf.Max(0.23f, depth - 0.08f));
+                Vector3.zero,
+                view.right * halfW + view.up * halfH,
+                -view.right * halfW + view.up * halfH,
+                view.right * halfW - view.up * halfH,
+                -view.right * halfW - view.up * halfH
+            };
+
+            for (int c = 0; c < cornerOffsets.Length; c++)
+            {
+                Vector3 targetPoint = view.position + direction * MenuDistance + cornerOffsets[c];
+                Vector3 rayDir = targetPoint - view.position;
+                float rayLen = rayDir.magnitude;
+                if (rayLen < 0.001f) continue;
+
+                int count = Physics.RaycastNonAlloc(view.position, rayDir / rayLen, menuSurfaceHits, rayLen,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < count; i++)
+                {
+                    RaycastHit hit = menuSurfaceHits[i];
+                    if (xrOrigin != null && hit.transform.IsChildOf(xrOrigin.transform)) continue;
+                    float depth = Vector3.Dot(hit.point - view.position, view.forward);
+                    distance = Mathf.Min(distance, Mathf.Max(0.36f, depth - 0.14f));
+                }
             }
+
             return distance;
         }
 
@@ -165,8 +190,8 @@ namespace XRFixIt.XR
 
         private void BuildInterface()
         {
-            const float panelWidth = 464f;
-            const float panelHeight = 364f;
+            const float panelWidth = PanelWidth;
+            const float panelHeight = PanelHeight;
             var canvasObject = new GameObject("Pause Settings", typeof(RectTransform), typeof(Canvas),
                 typeof(GraphicRaycaster), typeof(TrackedDeviceGraphicRaycaster), typeof(Image));
             panel = (RectTransform)canvasObject.transform;
@@ -176,7 +201,7 @@ namespace XRFixIt.XR
             Canvas canvas = canvasObject.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.worldCamera = playerCamera;
-            canvas.sortingOrder = 40;
+            canvas.sortingOrder = 100;
             StyleImage(canvasObject.GetComponent<Image>(), PanelColor);
 
             settingsPage = MakeRect(panel, "Settings", 0f, 0f, panelWidth, panelHeight);
@@ -238,6 +263,7 @@ namespace XRFixIt.XR
             fill.offsetMin = fill.offsetMax = Vector2.zero;
             Image fillImage = fill.gameObject.AddComponent<Image>();
             fillImage.color = AccentColor;
+            fillImage.material = GetOverlayUiMaterial();
             fillImage.raycastTarget = false;
 
             RectTransform handles = MakeRect(area, "Handle track", 10f, 0f, 384f, 38f);
@@ -286,7 +312,28 @@ namespace XRFixIt.XR
             label.alignment = alignment;
             label.color = TextColor;
             label.raycastTarget = false;
+            ApplyOverlayFontMaterial(label);
             return label;
+        }
+
+        private static Material GetOverlayUiMaterial()
+        {
+            if (overlayUiMaterial != null) return overlayUiMaterial;
+            Shader uiShader = Shader.Find("UI/Default");
+            if (uiShader == null) return null;
+            overlayUiMaterial = new Material(uiShader) { hideFlags = HideFlags.HideAndDontSave };
+            overlayUiMaterial.SetInt("unity_GUIZTestMode", (int)UnityEngine.Rendering.CompareFunction.Always);
+            return overlayUiMaterial;
+        }
+
+        private static void ApplyOverlayFontMaterial(TextMeshProUGUI label)
+        {
+            if (label == null || label.fontSharedMaterial == null) return;
+            Shader overlayShader = Shader.Find("TextMeshPro/Distance Field Overlay");
+            if (overlayShader == null) return;
+            Material mat = new Material(label.fontSharedMaterial) { hideFlags = HideFlags.HideAndDontSave };
+            mat.shader = overlayShader;
+            label.fontMaterial = mat;
         }
 
         private static RectTransform MakeRect(Transform parent, string name, float left, float top, float width, float height)
@@ -304,6 +351,7 @@ namespace XRFixIt.XR
             image.sprite = WorldTextPanel.RoundedSprite;
             image.type = Image.Type.Sliced;
             image.color = color;
+            image.material = GetOverlayUiMaterial();
             image.raycastTarget = raycast;
         }
     }
