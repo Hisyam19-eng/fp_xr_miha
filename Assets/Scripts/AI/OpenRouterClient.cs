@@ -68,8 +68,18 @@ namespace XRFixIt.AI
             public string message;
         }
 
+        [Serializable]
+        private class TranscriptionResponse
+        {
+            public string text;
+            public ApiError error;
+        }
+
         /// <summary>
-        /// Transcribes 16-bit PCM WAV bytes to text using OpenRouter's multimodal input_audio support.
+        /// Transcribes 16-bit PCM WAV bytes to text via OpenRouter.
+        /// Automatically routes dedicated STT models (e.g. openai/whisper-large-v3-turbo)
+        /// to /audio/transcriptions and multimodal chat models (e.g. google/gemini-2.5-flash)
+        /// to /chat/completions with input_audio.
         /// </summary>
         public static IEnumerator TranscribeAsync(
             OpenRouterConfigData config,
@@ -89,8 +99,16 @@ namespace XRFixIt.AI
                 yield break;
             }
 
+            string sttModel = config.EffectiveSttModel;
             string base64Wav = Convert.ToBase64String(wavBytes);
             string languageHint = string.IsNullOrWhiteSpace(config.sttLanguage) ? "id" : config.sttLanguage;
+
+            if (IsDedicatedTranscriptionModel(sttModel))
+            {
+                yield return TranscribeViaAudioEndpointAsync(config, sttModel, base64Wav, languageHint, onSuccess, onError);
+                yield break;
+            }
+
             string sttInstruction =
                 $"Transkripsikan ucapan dalam audio ini ke teks bahasa {languageHint} (boleh campur istilah teknis Inggris seperti RAM, CPU, heatsink, thermal paste, battery, casing, Miha). " +
                 "Keluarkan HANYA hasil transkripsi persis seperti yang diucapkan user tanpa tanda kutip, tanpa komentar, dan tanpa menjawab pertanyaannya. " +
@@ -98,7 +116,7 @@ namespace XRFixIt.AI
 
             StringBuilder sb = new StringBuilder(base64Wav.Length + 768);
             sb.Append('{');
-            sb.Append("\"model\":\"").Append(EscapeJson(config.EffectiveSttModel)).Append("\",");
+            sb.Append("\"model\":\"").Append(EscapeJson(sttModel)).Append("\",");
             sb.Append("\"temperature\":0.0,");
             sb.Append("\"max_tokens\":512,");
             sb.Append("\"reasoning\":{\"max_tokens\":0},");
@@ -121,6 +139,74 @@ namespace XRFixIt.AI
                     onSuccess?.Invoke(cleaned);
                 },
                 onError);
+        }
+
+        private static bool IsDedicatedTranscriptionModel(string modelId)
+        {
+            if (string.IsNullOrWhiteSpace(modelId)) return false;
+            string lower = modelId.ToLowerInvariant();
+            return lower.Contains("whisper") ||
+                   lower.Contains("transcribe") ||
+                   lower.Contains("parakeet") ||
+                   lower.Contains("scribe") ||
+                   lower.Contains("chirp") ||
+                   lower.Contains("-asr") ||
+                   lower.Contains("/asr") ||
+                   lower.Contains("-stt") ||
+                   lower.Contains("/stt");
+        }
+
+        private static IEnumerator TranscribeViaAudioEndpointAsync(
+            OpenRouterConfigData config,
+            string sttModel,
+            string base64Wav,
+            string languageHint,
+            Action<string> onSuccess,
+            Action<string> onError)
+        {
+            StringBuilder sb = new StringBuilder(base64Wav.Length + 256);
+            sb.Append('{');
+            sb.Append("\"model\":\"").Append(EscapeJson(sttModel)).Append("\",");
+            sb.Append("\"input_audio\":{\"data\":\"").Append(base64Wav).Append("\",\"format\":\"wav\"},");
+            if (!string.IsNullOrWhiteSpace(languageHint))
+            {
+                sb.Append("\"language\":\"").Append(EscapeJson(languageHint)).Append("\",");
+            }
+            sb.Append("\"response_format\":\"json\",");
+            sb.Append("\"temperature\":0.0");
+            sb.Append('}');
+
+            string url = $"{config.NormalizedBaseUrl}/audio/transcriptions";
+            using (UnityWebRequest req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST))
+            {
+                byte[] bodyRaw = Encoding.UTF8.GetBytes(sb.ToString());
+                req.uploadHandler = new UploadHandlerRaw(bodyRaw);
+                req.downloadHandler = new DownloadHandlerBuffer();
+                req.SetRequestHeader("Content-Type", "application/json");
+                ApplyCommonHeaders(req, config);
+                req.timeout = DefaultTimeoutSeconds;
+
+                yield return req.SendWebRequest();
+
+                string responseText = req.downloadHandler != null ? req.downloadHandler.text : string.Empty;
+                if (req.result != UnityWebRequest.Result.Success)
+                {
+                    string apiMsg = TryExtractErrorMessage(responseText);
+                    string detail = string.IsNullOrEmpty(apiMsg) ? req.error : apiMsg;
+                    onError?.Invoke($"OpenRouter STT error ({req.responseCode}): {detail}");
+                    yield break;
+                }
+
+                TranscriptionResponse parsed = ReadResponse<TranscriptionResponse>(responseText);
+                if (parsed != null && parsed.error != null && !string.IsNullOrWhiteSpace(parsed.error.message))
+                {
+                    onError?.Invoke($"OpenRouter STT error: {parsed.error.message}");
+                    yield break;
+                }
+
+                string transcript = parsed != null ? CleanTranscript(parsed.text) : string.Empty;
+                onSuccess?.Invoke(transcript);
+            }
         }
 
         /// <summary>
@@ -172,17 +258,7 @@ namespace XRFixIt.AI
                 req.uploadHandler = new UploadHandlerRaw(bodyRaw);
                 req.downloadHandler = new DownloadHandlerBuffer();
                 req.SetRequestHeader("Content-Type", "application/json");
-                req.SetRequestHeader("Authorization", $"Bearer {config.apiKey}");
-
-                if (!string.IsNullOrWhiteSpace(config.httpReferer))
-                {
-                    req.SetRequestHeader("HTTP-Referer", config.httpReferer);
-                }
-                if (!string.IsNullOrWhiteSpace(config.appTitle))
-                {
-                    req.SetRequestHeader("X-Title", config.appTitle);
-                }
-
+                ApplyCommonHeaders(req, config);
                 req.timeout = DefaultTimeoutSeconds;
                 yield return req.SendWebRequest();
 
@@ -210,6 +286,19 @@ namespace XRFixIt.AI
                     : string.Empty;
 
                 onSuccess?.Invoke(reply != null ? reply.Trim() : string.Empty);
+            }
+        }
+
+        private static void ApplyCommonHeaders(UnityWebRequest req, OpenRouterConfigData config)
+        {
+            req.SetRequestHeader("Authorization", $"Bearer {config.apiKey}");
+            if (!string.IsNullOrWhiteSpace(config.httpReferer))
+            {
+                req.SetRequestHeader("HTTP-Referer", config.httpReferer);
+            }
+            if (!string.IsNullOrWhiteSpace(config.appTitle))
+            {
+                req.SetRequestHeader("X-Title", config.appTitle);
             }
         }
 
