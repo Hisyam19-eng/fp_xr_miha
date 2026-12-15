@@ -69,12 +69,14 @@ namespace XRFixIt.AI
         [SerializeField] private int maxHistoryTurns = 6;
         [SerializeField] private float minAnswerDisplaySeconds = 5f;
         [SerializeField] private float maxAnswerDisplaySeconds = 12f;
+        [SerializeField] private int maxLlmTokens = 120;
+        [SerializeField] private int maxReplyCharacters = 180;
 
         [Header("Prompt")]
         [TextArea(4, 8)]
         [SerializeField] private string systemPersona =
             "Kamu adalah Miha, asisten robot melayang yang ramah dan ahli teknisi laptop Lenovo LOQ 15IRX9 di dalam game servis laptop VR ini. " +
-            "Jawablah dalam bahasa Indonesia yang ringkas, jelas, dan langsung membantu pemain menyelesaikan game (maksimal 2-3 kalimat pendek). " +
+            "Jawablah dalam bahasa Indonesia yang SANGAT SINGKAT (maksimal 1-2 kalimat pendek, maksimal 25 kata), langsung ke inti tanpa basa-basi dan tanpa markdown/bullet list. " +
             "BATASAN KETAT: Kamu HANYA boleh menjawab pertanyaan yang berkaitan dengan penyelesaian game ini, seperti langkah selanjutnya, " +
             "posisi barang/alat/komponen di ruangan, urutan bongkar pasang laptop, status misi, atau cara kontrol game. " +
             "Jika pemain bertanya di luar topik game (misalnya pengetahuan umum, matematika, cuaca, coding, berita, atau obrolan bebas yang tidak terkait misi), " +
@@ -782,7 +784,8 @@ namespace XRFixIt.AI
                 config,
                 requestMessages,
                 reply => assistantReply = reply,
-                err => llmError = err);
+                err => llmError = err,
+                maxTokens: Mathf.Clamp(maxLlmTokens, 64, 512));
 
             if (!string.IsNullOrEmpty(llmError) || string.IsNullOrWhiteSpace(assistantReply))
             {
@@ -792,6 +795,7 @@ namespace XRFixIt.AI
                 yield break;
             }
 
+            assistantReply = SanitizeAndClampReply(assistantReply, maxReplyCharacters);
             AppendHistory(userText, assistantReply);
             OnAnswerReceived?.Invoke(assistantReply);
 
@@ -858,8 +862,9 @@ namespace XRFixIt.AI
                 "[Aturan Jawaban]\n" +
                 "1. Jawab HANYA berdasarkan konteks game di bawah (langkah misi berikutnya, lokasi barang/alat/komponen, urutan bongkar pasang, atau kontrol game).\n" +
                 "2. Jika pertanyaan pemain TIDAK berkaitan dengan penyelesaian game ini, tolak dengan sopan dalam 1 kalimat singkat dan tawarkan bantuan untuk langkah misi saat ini.\n" +
-                "3. Jawab singkat (1-3 kalimat), jelas, dan langsung mengarahkan tindakan berikutnya.\n" +
-                "4. Jangan mengarang barang atau lokasi yang tidak ada di konteks.\n\n" +
+                "3. PANJANG JAWABAN WAJIB SANGAT SINGKAT: maksimal 1-2 kalimat pendek (sekitar 15-25 kata, maksimal 160 karakter) agar muat nyaman di bubble VR.\n" +
+                "4. Langsung ke inti tindakan berikutnya. JANGAN pakai bullet points, daftar bernomor, tanda bintang/markdown, atau kalimat basa-basi.\n" +
+                "5. Jangan mengarang barang atau lokasi yang tidak ada di konteks.\n\n" +
                 $"[Fase Cerita Saat Ini]\n{storyContext}\n\n" +
                 $"[Misi Aktif]\n{missionContext}\n\n" +
                 $"[Status Laptop Saat Ini]\n{laptopContext}\n\n" +
@@ -906,6 +911,41 @@ namespace XRFixIt.AI
             {
                 history.RemoveAt(0);
             }
+        }
+
+        private static string SanitizeAndClampReply(string reply, int maxChars)
+        {
+            if (string.IsNullOrWhiteSpace(reply)) return string.Empty;
+
+            string cleaned = reply
+                .Replace("**", string.Empty)
+                .Replace("__", string.Empty)
+                .Replace("###", string.Empty)
+                .Replace("##", string.Empty)
+                .Replace("\r", " ")
+                .Replace("\n", " ")
+                .Trim();
+
+            while (cleaned.Contains("  "))
+            {
+                cleaned = cleaned.Replace("  ", " ");
+            }
+
+            if (maxChars <= 0 || cleaned.Length <= maxChars) return cleaned;
+
+            string slice = cleaned.Substring(0, maxChars);
+            int lastSentenceEnd = slice.LastIndexOfAny(new[] { '.', '!', '?' });
+            if (lastSentenceEnd >= maxChars / 2)
+            {
+                return slice.Substring(0, lastSentenceEnd + 1).Trim();
+            }
+
+            int lastSpace = slice.LastIndexOf(' ');
+            if (lastSpace > 20)
+            {
+                slice = slice.Substring(0, lastSpace);
+            }
+            return slice.TrimEnd(' ', ',', ';', ':') + "...";
         }
 
         // ---------------------------------------------------------------- visuals & audio helpers
