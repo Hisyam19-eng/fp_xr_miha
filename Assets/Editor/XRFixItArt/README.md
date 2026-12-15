@@ -1,0 +1,5 @@
+# Aset 3D prototipe XR FixIt
+
+Di Unity pilih **Tools > XR FixIt > Create 3D Art Prototypes**. Pembuat ini menghasilkan prefab pelanggan bergaya low-poly dengan rig hierarki dan Animator (state `Idle`, `Knock`, `Talk`, `HandOver`, `Receive`), battery, RAM SODIMM, syringe, pasta lama/baru, kotak, dan pintu prototipe. Satuan model adalah meter; prefab pelanggan setinggi sekitar 1,7 m. Aset berada di `Assets/Art/XRFixIt_Prototype`; menu menolak menimpa folder yang sudah ada.
+
+Animator dapat dikendalikan dengan `animator.Play("Knock")`, `animator.Play("Talk")`, dan sebagainya. Model NPC adalah prototipe stylized dengan rig transform, bukan humanoid skinned mesh. Tempelkan prefab pasta pada posisi CPU dan hubungkan `oldPasteVisual` serta `freshPasteVisual` pada `ThermalPasteZone`. Pintu adalah prototipe berdiri sendiri dengan pivot engsel; hubungkan animator `Open`/`Close` ke sistem interaksi tim lemari dan story. Prop hanya visual; collider, grab, snap, peristiwa story, dan integrasi scene ditangani tim terkait. Sesuaikan dimensi dan orientasi dengan aset kamar/laptop saat integrasi. Tidak ada perubahan scene utama atau controller Miha.
