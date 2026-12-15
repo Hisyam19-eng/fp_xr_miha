@@ -285,6 +285,40 @@ namespace XRFixIt.XR
             return true;
         }
 
+        /// <summary>Resets all laptop parts, trays, and tool screw attachments cleanly for a new mission.</summary>
+        public void ResetAllPartsToInstalled()
+        {
+            if (screwdriver == null) screwdriver = FindAnyObjectByType<ScrewdriverTool>();
+            if (screwdriver != null)
+            {
+                screwdriver.AttachedScrew = null;
+            }
+
+            attachedScrewPickedFromDesk = false;
+            desktopClickStartedOnPart = false;
+            traySlots.Clear();
+            if (screwTrayDish != null)
+            {
+                screwTrayDish.ClearAllSlots();
+            }
+
+            if (parts != null)
+            {
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    if (parts[i] != null)
+                    {
+                        parts[i].ResetToHomeImmediate();
+                    }
+                }
+            }
+
+            lastFeedbackMessage = "Klik komponen atau pakai obeng pada sekrup";
+            showInteractionFeedback = false;
+            SetPartsInteractive(CanUseWorkbench);
+            RefreshHud();
+        }
+
         /// <summary>Builds a concise summary of the current laptop state for the AI assistant prompt.</summary>
         public string GetAssistantContextSummary()
         {

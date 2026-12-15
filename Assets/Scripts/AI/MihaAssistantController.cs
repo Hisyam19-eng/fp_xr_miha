@@ -118,7 +118,11 @@ namespace XRFixIt.AI
 
         private void OnEnable()
         {
-            if (missionManager != null) missionManager.OnMissionStepChanged += QueueGuidance;
+            if (missionManager != null)
+            {
+                missionManager.OnMissionStarted += QueueGuidance;
+                missionManager.OnMissionStepChanged += QueueGuidance;
+            }
             if (disassemblyManager != null)
             {
                 disassemblyManager.OnPartRemoved += QueueGuidance;
@@ -131,7 +135,11 @@ namespace XRFixIt.AI
 
         private void OnDisable()
         {
-            if (missionManager != null) missionManager.OnMissionStepChanged -= QueueGuidance;
+            if (missionManager != null)
+            {
+                missionManager.OnMissionStarted -= QueueGuidance;
+                missionManager.OnMissionStepChanged -= QueueGuidance;
+            }
             if (disassemblyManager != null)
             {
                 disassemblyManager.OnPartRemoved -= QueueGuidance;
@@ -401,7 +409,9 @@ namespace XRFixIt.AI
             if (CanUseAssistant && string.IsNullOrEmpty(subtitleText)) SetSubtitle(BuildIdleHint());
         }
 
-        private bool CanUseAssistant => !PauseMenu.IsOpen && (story == null || story.CanUseWorkbench);
+        private bool CanUseAssistant =>
+            !PauseMenu.IsOpen &&
+            (story == null || (story.CanUseAssistant && !story.IsMissionChoiceModalOpen));
 
         public void SetVoiceVolume(float volume)
         {
@@ -734,6 +744,13 @@ namespace XRFixIt.AI
 
         private string BuildIdleHint()
         {
+            if (missionManager != null && missionManager.Status == MissionStatus.Completed)
+            {
+                return missionManager.HasCompletedAllUniqueMissions
+                    ? "Semua kasus sudah selesai! Pilih Ambil Misi Baru kalau mau lanjut lagi."
+                    : "Misi selesai! Pilih Ambil Misi Baru untuk kasus berikutnya.";
+            }
+
             bool voiceAvailable = config != null && config.CanMakeRequests;
             string xrButton = xrPttHand == UnityEngine.XR.InputDeviceCharacteristics.Right ? "B" : "Y";
             string button = DesktopFallbackLocomotion.IsXRDisplayActive() ? xrButton : desktopPushToTalkKey.ToString();
@@ -791,6 +808,13 @@ namespace XRFixIt.AI
                 return;
             }
 
+            if (missionManager.Status == MissionStatus.Completed)
+            {
+                ClearGuidance();
+                SetSubtitle(BuildIdleHint());
+                return;
+            }
+
             guidanceTarget = missionManager.GetGuidanceTarget(out bool installing);
             customGuidanceWorldPos = null;
             guidanceUntil = Time.unscaledTime + 6f;
@@ -832,6 +856,7 @@ namespace XRFixIt.AI
             icon.raycastTarget = false;
         }
 
+        private void QueueGuidance(RepairMissionDefinition _) => guidancePending = true;
         private void QueueGuidance(string _) => guidancePending = true;
         private void QueueGuidance(LaptopDisassemblyPart _) => guidancePending = true;
         private void QueueCabinetDoorGuidance(CabinetDoorController _, bool __) => guidancePending = true;

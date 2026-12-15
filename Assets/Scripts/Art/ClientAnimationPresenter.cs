@@ -71,7 +71,10 @@ namespace XRFixIt.Art
                 case StoryPhase.WakeUp:
                     CancelSequence(); RestoreDesk(); SetLaptopVisible(false); transform.SetPositionAndRotation(entryPosition, entryRotation); PlayIdle(); break;
                 case StoryPhase.WaitingForDoor:
-                    CancelSequence(); transform.SetPositionAndRotation(entryPosition, entryRotation);
+                    CancelSequence();
+                    if (roomDoor != null) roomDoor.SetOpen(false);
+                    if (handIK != null) handIK.SetIdle();
+                    transform.SetPositionAndRotation(entryPosition, entryRotation);
                     SetLaptopVisible(true);
                     if (laptop != null) { PlaceInHands(); laptopAtDesk = false; }
                     PlayKnock(); break;
@@ -160,7 +163,10 @@ namespace XRFixIt.Art
             yield return WalkTo(InsideDoorPosition(), false);
             busy = false;
             if (clientSpeaking && dialogue != null && dialogue.IsPlaying) PlayTalking(); else PlayIdle();
-            while (dialogue != null && dialogue.IsPlaying) yield return null;
+            while (story != null ? story.CurrentPhase == StoryPhase.ClientComplaint : (dialogue != null && dialogue.IsPlaying))
+            {
+                yield return null;
+            }
             busy = true;
             yield return WalkTo(entryPosition, false);
             if (roomDoor != null) roomDoor.SetOpen(false);

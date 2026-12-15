@@ -39,9 +39,14 @@ namespace XRFixIt.XR
         private BacksoundManager backsound;
         private DialogueManager dialogue;
         private MihaAssistantController miha;
+        private StorySequenceController story;
         private RectTransform panel;
         private RectTransform settingsPage;
         private RectTransform quitPage;
+        private RectTransform nextMissionButtonRect;
+        private RectTransform quitButtonRect;
+        private RectTransform resumeButtonRect;
+        private RectTransform closeKeyRect;
         private bool rightButtonWasPressed;
         private bool audioWasPaused;
         private float previousTimeScale;
@@ -57,6 +62,7 @@ namespace XRFixIt.XR
             backsound = FindAnyObjectByType<BacksoundManager>();
             dialogue = FindAnyObjectByType<DialogueManager>();
             miha = FindAnyObjectByType<MihaAssistantController>();
+            story = FindAnyObjectByType<StorySequenceController>();
             SetMusicVolume(PlayerPrefs.GetFloat(MusicPreference, backsound != null ? backsound.MusicVolume : 0.35f));
             SetVoiceVolume(PlayerPrefs.GetFloat(VoicePreference, 1f));
             BuildInterface();
@@ -208,10 +214,12 @@ namespace XRFixIt.XR
             MakeText(settingsPage, "Title", "Jeda", 30f, 19f, 404f, 51f, 37f, FontStyles.Bold);
             MakeSlider(settingsPage, "Musik", 86f, musicVolume, SetMusicVolume);
             MakeSlider(settingsPage, "Suara dialog dan Miha", 168f, voiceVolume, SetVoiceVolume);
-            MakeButton(settingsPage, "Keluar", 30f, 272f, 140f, ShowQuitConfirmation);
-            MakeButton(settingsPage, "Lanjut", 192f, 272f, 242f, Resume, primary: true);
-            MakeText(settingsPage, "Close key", "B (Pico) / Esc (Desktop) untuk menutup",
-                30f, 326f, 404f, 24f, 17f, FontStyles.Normal, TextAlignmentOptions.Center);
+            nextMissionButtonRect = MakeButton(settingsPage, "Ambil Misi Baru", 30f, 258f, 404f, TakeNextMission, primary: true);
+            quitButtonRect = MakeButton(settingsPage, "Keluar", 30f, 272f, 140f, ShowQuitConfirmation);
+            resumeButtonRect = MakeButton(settingsPage, "Lanjut", 192f, 272f, 242f, Resume, primary: true);
+            closeKeyRect = MakeText(settingsPage, "Close key", "B (Pico) / Esc (Desktop) untuk menutup",
+                30f, 326f, 404f, 24f, 17f, FontStyles.Normal, TextAlignmentOptions.Center).rectTransform;
+            nextMissionButtonRect.gameObject.SetActive(false);
 
             quitPage = MakeRect(panel, "Quit confirmation", 0f, 0f, panelWidth, panelHeight);
             MakeText(quitPage, "Title", "Keluar dari XR-FixIt?", 30f, 38f, 404f, 66f, 31f, FontStyles.Bold);
@@ -224,14 +232,33 @@ namespace XRFixIt.XR
 
         private void ShowSettings()
         {
+            if (story == null) story = FindAnyObjectByType<StorySequenceController>();
+            bool canTakeNext = story != null && story.CanTakeNextMission;
+            float height = canTakeNext ? PanelHeight + 56f : PanelHeight;
+
+            if (panel != null) panel.sizeDelta = new Vector2(PanelWidth, height);
+            if (settingsPage != null) settingsPage.sizeDelta = new Vector2(PanelWidth, height);
+            if (nextMissionButtonRect != null) nextMissionButtonRect.gameObject.SetActive(canTakeNext);
+            if (quitButtonRect != null) quitButtonRect.anchoredPosition = new Vector2(30f, canTakeNext ? -322f : -272f);
+            if (resumeButtonRect != null) resumeButtonRect.anchoredPosition = new Vector2(192f, canTakeNext ? -322f : -272f);
+            if (closeKeyRect != null) closeKeyRect.anchoredPosition = new Vector2(30f, canTakeNext ? -378f : -326f);
+
             quitPage.gameObject.SetActive(false);
             settingsPage.gameObject.SetActive(true);
         }
 
         private void ShowQuitConfirmation()
         {
+            if (panel != null) panel.sizeDelta = new Vector2(PanelWidth, PanelHeight);
             settingsPage.gameObject.SetActive(false);
             quitPage.gameObject.SetActive(true);
+        }
+
+        private void TakeNextMission()
+        {
+            if (story == null) story = FindAnyObjectByType<StorySequenceController>();
+            Resume();
+            story?.RequestNextMission();
         }
 
         private void Quit()
@@ -287,7 +314,7 @@ namespace XRFixIt.XR
             });
         }
 
-        private static void MakeButton(RectTransform parent, string text, float left, float top, float width,
+        private static RectTransform MakeButton(RectTransform parent, string text, float left, float top, float width,
             UnityEngine.Events.UnityAction action, bool primary = false)
         {
             RectTransform rect = MakeRect(parent, text, left, top, width, 49f);
@@ -299,6 +326,7 @@ namespace XRFixIt.XR
             TextMeshProUGUI label = MakeText(rect, "Label", text, 0f, 0f, width, 49f, 23f,
                 FontStyles.Bold, TextAlignmentOptions.Center);
             if (primary) label.color = PanelColor;
+            return rect;
         }
 
         private static TextMeshProUGUI MakeText(RectTransform parent, string name, string text, float left,

@@ -17,7 +17,13 @@ namespace XRFixIt.Art
         {
             interactable = GetComponent<XRSimpleInteractable>();
             mission = FindAnyObjectByType<MissionManager>();
+            if (mission != null) mission.OnMissionStarted += HandleMissionStarted;
         }
+        private void OnDestroy()
+        {
+            if (mission != null) mission.OnMissionStarted -= HandleMissionStarted;
+        }
+        private void HandleMissionStarted(RepairMissionDefinition _) => gameObject.SetActive(true);
         private void OnEnable() { if (interactable != null) interactable.selectEntered.AddListener(Selected); }
         private void OnDisable() { if (interactable != null) interactable.selectEntered.RemoveListener(Selected); }
         private void Selected(SelectEnterEventArgs args) => Supply();

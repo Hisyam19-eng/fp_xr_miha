@@ -42,7 +42,7 @@ namespace XRFixIt.Art
         private void PhaseChanged(StoryPhase phase)
         {
             if (phase == StoryPhase.ClientComplaint) SetOpen(true);
-            else if (phase == StoryPhase.WakeUp) SetOpen(false);
+            else if (phase == StoryPhase.WakeUp || phase == StoryPhase.WaitingForDoor) SetOpen(false);
         }
         private void Toggle() => SetOpen(!open);
         public void SetOpen(bool value)

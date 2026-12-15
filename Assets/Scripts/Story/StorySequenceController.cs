@@ -54,6 +54,8 @@ namespace XRFixIt.Story
         [SerializeField] private bool requireDoorInteraction = true;
         [Tooltip("Desktop shortcut key to simulate opening the door when testing without a door trigger.")]
         [SerializeField] private Key debugOpenDoorKey = Key.K;
+        [Tooltip("Desktop shortcut key to take the next mission after completing one.")]
+        [SerializeField] private Key debugNextMissionKey = Key.N;
 
         [Header("Act 1 & 3 — Miha Voice Lines")]
         [SerializeField] private DialogueLine mihaWakeUpLine = new DialogueLine
@@ -133,8 +135,12 @@ namespace XRFixIt.Story
         private Coroutine doorKnockCoroutine;
         private bool doorOpened;
         private bool deskReadyTriggered;
+        private bool awaitingNextMissionChoice;
         private XROrigin xrOrigin;
         private Camera playerCamera;
+        private LaptopDisassemblyManager disassemblyManager;
+        private LaptopTopDownInspectController inspectController;
+        private MissionCompletionPanel completionPanel;
         private AudioClip previewDoorKnock;
         private Collider doorCollider;
         private Renderer[] doorHighlightRenderers;
@@ -148,10 +154,26 @@ namespace XRFixIt.Story
         /// <summary>Current story phase.</summary>
         public StoryPhase CurrentPhase { get; private set; } = StoryPhase.WakeUp;
 
+        /// <summary>True when the laptop on the desk and cabinet spare parts can be actively repaired.</summary>
         public bool CanUseWorkbench =>
+            !isActiveAndEnabled ||
+            (CurrentPhase == StoryPhase.Working &&
+             (dialogueManager == null || !dialogueManager.IsPlaying));
+
+        /// <summary>True when Miha assistant is available to talk or guide the player.</summary>
+        public bool CanUseAssistant =>
             !isActiveAndEnabled ||
             ((CurrentPhase == StoryPhase.Working || CurrentPhase == StoryPhase.Completed) &&
              (dialogueManager == null || !dialogueManager.IsPlaying));
+
+        /// <summary>True after a mission and its completion dialogue finish so the player can choose a new mission.</summary>
+        public bool CanTakeNextMission =>
+            CurrentPhase == StoryPhase.Completed &&
+            awaitingNextMissionChoice &&
+            (dialogueManager == null || !dialogueManager.IsPlaying);
+
+        /// <summary>True while the post-mission modal choice panel is displayed in front of the player.</summary>
+        public bool IsMissionChoiceModalOpen => completionPanel != null && completionPanel.IsModalOpen;
 
         /// <summary>Raised whenever the story transitions to a new phase.</summary>
         public event Action<StoryPhase> OnPhaseChanged;
@@ -162,6 +184,13 @@ namespace XRFixIt.Story
             if (chairSeatController == null) chairSeatController = FindAnyObjectByType<ChairSeatController>();
             if (dialogueManager == null) dialogueManager = FindAnyObjectByType<DialogueManager>();
             if (backsoundManager == null) backsoundManager = FindAnyObjectByType<BacksoundManager>();
+            disassemblyManager = FindAnyObjectByType<LaptopDisassemblyManager>();
+            inspectController = FindAnyObjectByType<LaptopTopDownInspectController>();
+            completionPanel = GetComponent<MissionCompletionPanel>() ?? FindAnyObjectByType<MissionCompletionPanel>();
+            if (completionPanel == null)
+            {
+                completionPanel = gameObject.AddComponent<MissionCompletionPanel>();
+            }
             xrOrigin = FindAnyObjectByType<XROrigin>();
             playerCamera = xrOrigin != null ? xrOrigin.Camera : Camera.main;
             doorHighlightBlock = new MaterialPropertyBlock();
@@ -211,6 +240,7 @@ namespace XRFixIt.Story
             }
             SetDoorHighlight(false);
             StopDoorKnocking();
+            completionPanel?.HideAll();
         }
 
         private void OnDestroy()
@@ -249,6 +279,13 @@ namespace XRFixIt.Story
             {
                 NotifyPlayerAtDesk();
             }
+
+            if (CanTakeNextMission && !DesktopFallbackLocomotion.IsXRDisplayActive() &&
+                debugNextMissionKey != Key.None && Keyboard.current != null &&
+                Keyboard.current[debugNextMissionKey].wasPressedThisFrame)
+            {
+                RequestNextMission();
+            }
         }
 
         /// <summary>Starts the story sequence from Act 1 (WakeUp).</summary>
@@ -257,6 +294,8 @@ namespace XRFixIt.Story
             StopDoorKnocking();
             doorOpened = false;
             deskReadyTriggered = false;
+            awaitingNextMissionChoice = false;
+            completionPanel?.HideAll();
             dialogueManager?.SetPrompt(null);
             SetPhase(StoryPhase.WakeUp);
 
@@ -270,6 +309,36 @@ namespace XRFixIt.Story
             {
                 EnterDoorWaitPhase();
             }
+        }
+
+        /// <summary>
+        /// Starts a new client arrival and repair mission after the previous mission has been completed.
+        /// Skips the initial WakeUp intro and goes directly to the next client knocking at the door.
+        /// </summary>
+        public bool RequestNextMission()
+        {
+            if (PauseMenu.IsOpen || !CanTakeNextMission) return false;
+
+            awaitingNextMissionChoice = false;
+            completionPanel?.HideAll();
+
+            if (inspectController == null) inspectController = FindAnyObjectByType<LaptopTopDownInspectController>();
+            if (inspectController != null && inspectController.IsActive)
+            {
+                inspectController.ExitInspect();
+            }
+
+            if (disassemblyManager == null) disassemblyManager = FindAnyObjectByType<LaptopDisassemblyManager>();
+            disassemblyManager?.ResetAllPartsToInstalled();
+            missionManager?.ResetMission();
+
+            StopDoorKnocking();
+            doorOpened = false;
+            deskReadyTriggered = false;
+            dialogueManager?.SetPrompt(null);
+
+            EnterDoorWaitPhase();
+            return true;
         }
 
         /// <summary>Called by the door interactable/trigger when the player opens or answers the door.</summary>
@@ -667,7 +736,7 @@ namespace XRFixIt.Story
             RepairMissionType assignedType = RepairMissionType.ReplaceBattery;
             if (missionManager != null)
             {
-                RepairMissionDefinition mission = missionManager.Status == MissionStatus.NotStarted
+                RepairMissionDefinition mission = missionManager.Status != MissionStatus.InProgress
                     ? missionManager.StartRandomMission()
                     : missionManager.ActiveMission;
 
@@ -706,14 +775,47 @@ namespace XRFixIt.Story
         private void HandleMissionCompleted(RepairMissionDefinition completedMission)
         {
             if (CurrentPhase != StoryPhase.Working) return;
+
+            if (inspectController == null) inspectController = FindAnyObjectByType<LaptopTopDownInspectController>();
+            if (inspectController != null && inspectController.IsActive)
+            {
+                inspectController.ExitInspect();
+            }
+
+            awaitingNextMissionChoice = false;
+            completionPanel?.HideAll();
             SetPhase(StoryPhase.Completed);
 
             if (backsoundManager != null) backsoundManager.TransitionToWakeUpBgm();
 
             if (dialogueManager != null)
             {
-                dialogueManager.PlaySequence(new[] { mihaMissionDoneLine, clientThanksLine });
+                dialogueManager.PlaySequence(
+                    new[] { mihaMissionDoneLine, clientThanksLine },
+                    () => EnterNextMissionChoiceState(completedMission));
             }
+            else
+            {
+                EnterNextMissionChoiceState(completedMission);
+            }
+        }
+
+        private void EnterNextMissionChoiceState(RepairMissionDefinition completedMission)
+        {
+            if (CurrentPhase != StoryPhase.Completed) return;
+            awaitingNextMissionChoice = true;
+            dialogueManager?.SetPrompt(null);
+
+            if (completionPanel == null)
+            {
+                completionPanel = GetComponent<MissionCompletionPanel>() ?? gameObject.AddComponent<MissionCompletionPanel>();
+            }
+            completionPanel.ShowChoiceModal(completedMission, missionManager, () => RequestNextMission(), HandleRestChosen);
+        }
+
+        private void HandleRestChosen()
+        {
+            dialogueManager?.SetPrompt(null);
         }
 
         private DialogueLine GetComplaintLineForMission(RepairMissionType missionType)

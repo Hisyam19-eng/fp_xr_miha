@@ -23,8 +23,13 @@ namespace XRFixIt.Gameplay
 
         [Header("Configuration")]
         [SerializeField] private bool autoStartRandomOnStart = true;
+        [Tooltip("Jarak minimum misi lain sebelum kasus yang sama boleh muncul lagi setelah semua kasus selesai.")]
+        [SerializeField, Min(1)] private int minRepeatSpacing = 1;
         [SerializeField] private List<RepairMissionDefinition> missionCatalog = new List<RepairMissionDefinition>();
 
+        private readonly HashSet<RepairMissionType> completedMissionTypes = new HashSet<RepairMissionType>();
+        private readonly HashSet<RepairMissionType> remainingInReplayCycle = new HashSet<RepairMissionType>();
+        private readonly List<RepairMissionType> recentMissionHistory = new List<RepairMissionType>();
         private RepairMissionType? lastPlayedMission;
 
         /// <summary>Current lifecycle status of the mission.</summary>
@@ -35,6 +40,38 @@ namespace XRFixIt.Gameplay
 
         /// <summary>Current step hint shown in the HUD and shared with Miha.</summary>
         public string CurrentStepHint { get; private set; } = "Menunggu misi perbaikan laptop.";
+
+        /// <summary>Total number of distinct mission types available in the catalog.</summary>
+        public int TotalUniqueMissions
+        {
+            get
+            {
+                EnsureDefaultCatalog();
+                return CollectUniqueCatalogTypes().Count;
+            }
+        }
+
+        /// <summary>Number of distinct mission cases completed at least once in this session.</summary>
+        public int CompletedUniqueMissionsCount => completedMissionTypes.Count;
+
+        /// <summary>Total number of missions completed in this session (including replays).</summary>
+        public int TotalCompletedMissionsCount { get; private set; }
+
+        /// <summary>True once every unique mission case in the catalog has been completed at least once.</summary>
+        public bool HasCompletedAllUniqueMissions
+        {
+            get
+            {
+                int total = TotalUniqueMissions;
+                return total > 0 && completedMissionTypes.Count >= total;
+            }
+        }
+
+        /// <summary>Ordered history of recently completed missions (oldest to newest).</summary>
+        public IReadOnlyList<RepairMissionType> RecentMissionHistory => recentMissionHistory;
+
+        /// <summary>Returns true if the given mission type has already been completed at least once.</summary>
+        public bool HasCompletedMissionType(RepairMissionType missionType) => completedMissionTypes.Contains(missionType);
 
         /// <summary>Raised when a mission begins.</summary>
         public event Action<RepairMissionDefinition> OnMissionStarted;
@@ -86,27 +123,142 @@ namespace XRFixIt.Gameplay
             }
         }
 
-        /// <summary>Picks one of the 3 repair missions at random (avoiding immediate repeat when possible).</summary>
+        /// <summary>
+        /// Picks the next repair mission at random:
+        /// 1. Prioritizes cases that have not been completed yet.
+        /// 2. Once all cases are completed, replays from a balanced cycle while avoiding close/consecutive repeats.
+        /// </summary>
         public RepairMissionDefinition StartRandomMission()
         {
             EnsureDefaultCatalog();
             if (missionCatalog.Count == 0) return null;
 
-            List<RepairMissionDefinition> candidates = new List<RepairMissionDefinition>(missionCatalog.Count);
-            for (int i = 0; i < missionCatalog.Count; i++)
+            RepairMissionType nextType = PickNextRandomMissionType();
+            return StartMission(nextType);
+        }
+
+        /// <summary>
+        /// Selects the next mission type using uncompleted-first randomization, and once all unique cases
+        /// are completed, chooses randomly from a fresh cycle while preventing back-to-back / closely spaced repeats.
+        /// </summary>
+        public RepairMissionType PickNextRandomMissionType()
+        {
+            EnsureDefaultCatalog();
+            List<RepairMissionType> allTypes = CollectUniqueCatalogTypes();
+            if (allTypes.Count == 0) return RepairMissionType.ReplaceBattery;
+            if (allTypes.Count == 1) return allTypes[0];
+
+            // Phase 1: Randomize exclusively among mission cases that have not been completed yet.
+            List<RepairMissionType> uncompleted = new List<RepairMissionType>(allTypes.Count);
+            for (int i = 0; i < allTypes.Count; i++)
             {
-                if (lastPlayedMission.HasValue && missionCatalog.Count > 1 &&
-                    missionCatalog[i].missionType == lastPlayedMission.Value)
+                if (!completedMissionTypes.Contains(allTypes[i]))
                 {
-                    continue;
+                    uncompleted.Add(allTypes[i]);
                 }
-                candidates.Add(missionCatalog[i]);
             }
 
-            if (candidates.Count == 0) candidates.AddRange(missionCatalog);
+            if (uncompleted.Count > 0)
+            {
+                List<RepairMissionType> filteredUncompleted = FilterOutRecent(uncompleted, 1);
+                List<RepairMissionType> pool = filteredUncompleted.Count > 0 ? filteredUncompleted : uncompleted;
+                return pool[UnityEngine.Random.Range(0, pool.Count)];
+            }
 
-            int index = UnityEngine.Random.Range(0, candidates.Count);
-            return StartMission(candidates[index].missionType);
+            // Phase 2: All cases have been completed at least once.
+            // Refill the replay cycle bag when exhausted, then pick randomly while enforcing non-close spacing.
+            if (remainingInReplayCycle.Count == 0)
+            {
+                for (int i = 0; i < allTypes.Count; i++)
+                {
+                    remainingInReplayCycle.Add(allTypes[i]);
+                }
+            }
+
+            List<RepairMissionType> cycleCandidates = new List<RepairMissionType>(remainingInReplayCycle.Count);
+            for (int i = 0; i < allTypes.Count; i++)
+            {
+                if (remainingInReplayCycle.Contains(allTypes[i]))
+                {
+                    cycleCandidates.Add(allTypes[i]);
+                }
+            }
+
+            // Determine cooldown window so the same case never appears back-to-back (or too close when 4+ cases exist).
+            int desiredSpacing = allTypes.Count >= 4
+                ? Mathf.Max(minRepeatSpacing, allTypes.Count - 2)
+                : minRepeatSpacing;
+            int maxCooldown = Mathf.Clamp(desiredSpacing, 1, allTypes.Count - 1);
+
+            for (int cooldown = maxCooldown; cooldown >= 1; cooldown--)
+            {
+                List<RepairMissionType> spaced = FilterOutRecent(cycleCandidates, cooldown);
+                if (spaced.Count > 0)
+                {
+                    return spaced[UnityEngine.Random.Range(0, spaced.Count)];
+                }
+            }
+
+            // Fallback across all types if current cycle candidates were all inside the cooldown window.
+            for (int cooldown = maxCooldown; cooldown >= 1; cooldown--)
+            {
+                List<RepairMissionType> spaced = FilterOutRecent(allTypes, cooldown);
+                if (spaced.Count > 0)
+                {
+                    return spaced[UnityEngine.Random.Range(0, spaced.Count)];
+                }
+            }
+
+            return cycleCandidates.Count > 0
+                ? cycleCandidates[UnityEngine.Random.Range(0, cycleCandidates.Count)]
+                : allTypes[UnityEngine.Random.Range(0, allTypes.Count)];
+        }
+
+        private List<RepairMissionType> CollectUniqueCatalogTypes()
+        {
+            List<RepairMissionType> unique = new List<RepairMissionType>(missionCatalog.Count);
+            for (int i = 0; i < missionCatalog.Count; i++)
+            {
+                if (missionCatalog[i] == null) continue;
+                RepairMissionType t = missionCatalog[i].missionType;
+                if (!unique.Contains(t))
+                {
+                    unique.Add(t);
+                }
+            }
+            return unique;
+        }
+
+        private List<RepairMissionType> FilterOutRecent(List<RepairMissionType> candidates, int cooldownCount)
+        {
+            List<RepairMissionType> result = new List<RepairMissionType>(candidates.Count);
+            if (cooldownCount <= 0)
+            {
+                result.AddRange(candidates);
+                return result;
+            }
+
+            HashSet<RepairMissionType> blocked = new HashSet<RepairMissionType>();
+            if (lastPlayedMission.HasValue)
+            {
+                blocked.Add(lastPlayedMission.Value);
+            }
+
+            int startIdx = Mathf.Max(0, recentMissionHistory.Count - cooldownCount);
+            for (int i = recentMissionHistory.Count - 1; i >= startIdx && blocked.Count < cooldownCount; i--)
+            {
+                blocked.Add(recentMissionHistory[i]);
+            }
+
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                if (!blocked.Contains(candidates[i]))
+                {
+                    result.Add(candidates[i]);
+                }
+            }
+
+            return result;
         }
 
         /// <summary>Starts the specified repair mission type.</summary>
@@ -251,6 +403,15 @@ namespace XRFixIt.Gameplay
             if (Status != MissionStatus.InProgress || ActiveMission == null) return;
 
             Status = MissionStatus.Completed;
+            completedMissionTypes.Add(ActiveMission.missionType);
+            remainingInReplayCycle.Remove(ActiveMission.missionType);
+            recentMissionHistory.Add(ActiveMission.missionType);
+            if (recentMissionHistory.Count > 32)
+            {
+                recentMissionHistory.RemoveAt(0);
+            }
+            TotalCompletedMissionsCount++;
+
             CurrentStepHint = $"Misi selesai: {ActiveMission.title}";
             OnMissionStepChanged?.Invoke(CurrentStepHint);
             OnMissionCompleted?.Invoke(ActiveMission);
@@ -280,14 +441,19 @@ namespace XRFixIt.Gameplay
         /// <summary>Detailed summary passed into Miha's LLM system prompt.</summary>
         public string GetMissionSummaryForAssistant()
         {
+            string progressInfo = $"Progres sesi: {CompletedUniqueMissionsCount}/{TotalUniqueMissions} kasus unik selesai, total {TotalCompletedMissionsCount} misi selesai.";
             if (ActiveMission == null || Status == MissionStatus.NotStarted)
             {
-                return "Belum ada misi aktif.";
+                return $"Belum ada misi aktif. {progressInfo}";
             }
+
+            string completionHint = Status == MissionStatus.Completed
+                ? " User sudah menyelesaikan misi ini dan dapat memilih 'Ambil Misi Baru' untuk mengambil misi berikutnya."
+                : string.Empty;
 
             return $"Misi aktif: {ActiveMission.title} ({ActiveMission.missionType}), " +
                    $"Status: {Status}, Deskripsi: {ActiveMission.description}, " +
-                   $"Langkah saat ini: {CurrentStepHint}";
+                   $"Langkah saat ini: {CurrentStepHint}. {progressInfo}{completionHint}";
         }
 
         /// <summary>Live summary of the interactive cabinet, shelves, held spare part, and CPU paste state for Miha.</summary>

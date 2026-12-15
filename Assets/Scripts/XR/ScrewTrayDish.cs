@@ -140,6 +140,13 @@ namespace XRFixIt.XR
             if (idx >= 0) slots[idx] = null;
         }
 
+        /// <summary>Clears all occupied slots and highlight state between missions.</summary>
+        public void ClearAllSlots()
+        {
+            slots.Clear();
+            SetDropHighlight(false);
+        }
+
         /// <summary>Toggles subtle rim glow when a screw is ready to be placed into the dish.</summary>
         public void SetDropHighlight(bool active)
         {

@@ -133,6 +133,12 @@ namespace XRFixIt.XR
         {
             if (PauseMenu.IsOpen) return;
 
+            if (State == TopDownInspectState.Inspecting && story != null && !story.CanUseWorkbench)
+            {
+                ExitInspect();
+                return;
+            }
+
             bool xrPressed = CheckXrToggleRisingEdge();
             bool keyPressed = Keyboard.current != null && toggleKey != Key.None && Keyboard.current[toggleKey].wasPressedThisFrame;
             if (xrPressed || keyPressed)

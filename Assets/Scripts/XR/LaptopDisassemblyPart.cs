@@ -126,6 +126,26 @@ namespace XRFixIt.XR
             HasNewReplacement = replaced;
         }
 
+        /// <summary>Immediately restores this part to its installed home pose for a fresh mission.</summary>
+        public void ResetToHomeImmediate()
+        {
+            CaptureHomePose();
+            StopTransition();
+            holdingAttach = null;
+            TraySlotIndex = -1;
+            HasNewReplacement = false;
+            SetEmission(Color.black);
+
+            if (homeParent != null)
+            {
+                transform.SetParent(homeParent, false);
+            }
+            transform.localPosition = homeLocalPosition;
+            transform.localRotation = homeLocalRotation;
+            transform.localScale = homeLocalScale;
+            State = DisassemblyPartState.Installed;
+        }
+
         private void Awake()
         {
             propertyBlock = new MaterialPropertyBlock();
