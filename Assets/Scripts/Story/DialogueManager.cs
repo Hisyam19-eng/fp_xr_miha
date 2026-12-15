@@ -90,6 +90,11 @@ namespace XRFixIt.Story
             subtitlePanel.Place(view.position + view.forward * 0.90f - view.up * 0.20f, camera, 0.00110f);
         }
 
+        public void SetVoiceVolume(float volume)
+        {
+            if (voiceAudioSource != null) voiceAudioSource.volume = Mathf.Clamp01(volume);
+        }
+
         public void SetPrompt(string text)
         {
             prompt = text;

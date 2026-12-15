@@ -217,6 +217,11 @@ namespace XRFixIt.AI
 
         private bool CanUseAssistant => story == null || story.CanUseWorkbench;
 
+        public void SetVoiceVolume(float volume)
+        {
+            if (voiceAudioSource != null) voiceAudioSource.volume = Mathf.Clamp01(volume);
+        }
+
         // ---------------------------------------------------------------- public API
 
         /// <summary>Sends a text question directly to Miha (useful for UI buttons or desktop testing).</summary>
