@@ -594,6 +594,8 @@ namespace XRFixIt.XR
             // Place on the upper-left side of the laptop, flush with the desk surface.
             dishGo.transform.localPosition = new Vector3(0.29f, 0f, -0.05f);
             dishGo.transform.localRotation = Quaternion.identity;
+            // The dish belongs to the desk, not to the laptop carried by the customer.
+            dishGo.transform.SetParent(null, true);
             screwTrayDish = dishGo.AddComponent<ScrewTrayDish>();
             screwTrayDish.BuildVisualsIfNeeded();
         }
