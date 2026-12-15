@@ -1,8 +1,11 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.XR.Interaction.Toolkit;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using XRFixIt.Audio;
 using XRFixIt.Gameplay;
 using XRFixIt.XR;
@@ -33,6 +36,7 @@ namespace XRFixIt.Story
         [SerializeField] private ChairSeatController chairSeatController;
         [SerializeField] private DialogueManager dialogueManager;
         [SerializeField] private BacksoundManager backsoundManager;
+        [SerializeField] private XRSimpleInteractable doorInteractable;
 
         [Header("Door Knock SFX")]
         [SerializeField] private AudioSource doorKnockSource;
@@ -114,9 +118,15 @@ namespace XRFixIt.Story
         private Coroutine doorKnockCoroutine;
         private bool doorOpened;
         private bool deskReadyTriggered;
+        private Camera playerCamera;
 
         /// <summary>Current story phase.</summary>
         public StoryPhase CurrentPhase { get; private set; } = StoryPhase.WakeUp;
+
+        public bool CanUseWorkbench =>
+            !isActiveAndEnabled ||
+            ((CurrentPhase == StoryPhase.Working || CurrentPhase == StoryPhase.Completed) &&
+             (dialogueManager == null || !dialogueManager.IsPlaying));
 
         /// <summary>Raised whenever the story transitions to a new phase.</summary>
         public event Action<StoryPhase> OnPhaseChanged;
@@ -127,6 +137,7 @@ namespace XRFixIt.Story
             if (chairSeatController == null) chairSeatController = FindFirstObjectByType<ChairSeatController>();
             if (dialogueManager == null) dialogueManager = FindFirstObjectByType<DialogueManager>();
             if (backsoundManager == null) backsoundManager = FindFirstObjectByType<BacksoundManager>();
+            playerCamera = FindFirstObjectByType<XROrigin>()?.Camera;
         }
 
         private void OnEnable()
@@ -135,6 +146,7 @@ namespace XRFixIt.Story
             {
                 missionManager.OnMissionCompleted += HandleMissionCompleted;
             }
+            if (doorInteractable != null) doorInteractable.selectEntered.AddListener(OnDoorSelected);
         }
 
         private void OnDisable()
@@ -143,6 +155,8 @@ namespace XRFixIt.Story
             {
                 missionManager.OnMissionCompleted -= HandleMissionCompleted;
             }
+            if (doorInteractable != null) doorInteractable.selectEntered.RemoveListener(OnDoorSelected);
+            StopDoorKnocking();
         }
 
         private void Start()
@@ -155,8 +169,7 @@ namespace XRFixIt.Story
 
         private void Update()
         {
-            if (CurrentPhase == StoryPhase.WaitingForDoor && !doorOpened &&
-                debugOpenDoorKey != Key.None && Keyboard.current != null && Keyboard.current[debugOpenDoorKey].wasPressedThisFrame)
+            if (CurrentPhase == StoryPhase.WaitingForDoor && !doorOpened && IsDesktopDoorSelected())
             {
                 NotifyDoorOpened();
             }
@@ -171,8 +184,10 @@ namespace XRFixIt.Story
         /// <summary>Starts the story sequence from Act 1 (WakeUp).</summary>
         public void BeginStory()
         {
+            StopDoorKnocking();
             doorOpened = false;
             deskReadyTriggered = false;
+            dialogueManager?.SetPrompt(null);
             SetPhase(StoryPhase.WakeUp);
 
             if (backsoundManager != null) backsoundManager.PlayWakeUpBgm(instant: true);
@@ -192,7 +207,32 @@ namespace XRFixIt.Story
         {
             if (doorOpened || CurrentPhase != StoryPhase.WaitingForDoor) return;
             doorOpened = true;
+            StopDoorKnocking();
+            dialogueManager?.SetPrompt(null);
+            StartClientComplaintPhase();
+        }
 
+        private void OnDoorSelected(SelectEnterEventArgs _) => NotifyDoorOpened();
+
+        private bool IsDesktopDoorSelected()
+        {
+            if (DesktopFallbackLocomotion.IsXRDisplayActive()) return false;
+            if (debugOpenDoorKey != Key.None && Keyboard.current != null &&
+                Keyboard.current[debugOpenDoorKey].wasPressedThisFrame)
+                return true;
+
+            if (doorInteractable == null || Mouse.current == null || !Mouse.current.leftButton.wasPressedThisFrame)
+                return false;
+            Camera camera = playerCamera != null ? playerCamera : Camera.main;
+            if (camera == null) return false;
+
+            Ray ray = camera.ScreenPointToRay(Mouse.current.position.ReadValue());
+            return Physics.Raycast(ray, out RaycastHit hit, 4f) &&
+                   hit.collider.GetComponentInParent<XRSimpleInteractable>() == doorInteractable;
+        }
+
+        private void StopDoorKnocking()
+        {
             if (doorKnockCoroutine != null)
             {
                 StopCoroutine(doorKnockCoroutine);
@@ -202,8 +242,6 @@ namespace XRFixIt.Story
             {
                 doorKnockSource.Stop();
             }
-
-            StartClientComplaintPhase();
         }
 
         /// <summary>Called when the player sits at the repair desk (automatically via ChairSeatController or manually via trigger).</summary>
@@ -212,6 +250,7 @@ namespace XRFixIt.Story
             if (deskReadyTriggered || CurrentPhase != StoryPhase.WaitingAtDesk) return;
             deskReadyTriggered = true;
 
+            dialogueManager?.SetPrompt(null);
             SetPhase(StoryPhase.Working);
             if (dialogueManager != null)
             {
@@ -235,6 +274,10 @@ namespace XRFixIt.Story
             }
 
             SetPhase(StoryPhase.WaitingForDoor);
+            string doorPrompt = "Ada yang mengetuk. Pilih pintu untuk merespons.";
+            if (!DesktopFallbackLocomotion.IsXRDisplayActive() && debugOpenDoorKey != Key.None)
+                doorPrompt = $"Ada yang mengetuk. Klik pintu atau tekan {debugOpenDoorKey} untuk merespons.";
+            dialogueManager?.SetPrompt(doorPrompt);
             doorKnockCoroutine = StartCoroutine(DoorKnockRoutine());
         }
 
@@ -294,6 +337,9 @@ namespace XRFixIt.Story
         private void EnterWaitingAtDeskPhase()
         {
             SetPhase(StoryPhase.WaitingAtDesk);
+            dialogueManager?.SetPrompt(DesktopFallbackLocomotion.IsXRDisplayActive()
+                ? "Tekan X pada controller kiri untuk duduk di meja."
+                : "Klik kursi atau tekan F untuk duduk di meja.");
 
             if (chairSeatController != null && chairSeatController.State == SeatState.Seated)
             {
@@ -303,7 +349,7 @@ namespace XRFixIt.Story
 
         private void HandleMissionCompleted(RepairMissionDefinition completedMission)
         {
-            if (CurrentPhase == StoryPhase.Completed) return;
+            if (CurrentPhase != StoryPhase.Working) return;
             SetPhase(StoryPhase.Completed);
 
             if (backsoundManager != null) backsoundManager.TransitionToWakeUpBgm();
