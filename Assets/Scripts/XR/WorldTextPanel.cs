@@ -105,7 +105,7 @@ namespace XRFixIt.XR
             revealingSpeech = true;
         }
 
-        public void Place(Vector3 position, Camera camera, float scale)
+        public void Place(Vector3 position, Camera camera, float scale, Vector3? upHint = null)
         {
             if (!root.gameObject.activeSelf) return;
             if (revealingSpeech)
@@ -122,7 +122,8 @@ namespace XRFixIt.XR
 
             Vector3 away = camera != null ? position - camera.transform.position : Vector3.forward;
             if (away.sqrMagnitude < 0.001f) away = Vector3.forward;
-            root.SetPositionAndRotation(position, Quaternion.LookRotation(away, Vector3.up));
+            Vector3 up = upHint.HasValue && upHint.Value.sqrMagnitude > 0.001f ? upHint.Value.normalized : Vector3.up;
+            root.SetPositionAndRotation(position, Quaternion.LookRotation(away, up));
             Vector3 parentScale = root.parent.lossyScale;
             root.localScale = new Vector3(
                 scale / Mathf.Max(0.001f, Mathf.Abs(parentScale.x)),

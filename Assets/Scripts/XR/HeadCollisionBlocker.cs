@@ -27,6 +27,9 @@ namespace XRFixIt.XR
         private Vector3 lastSafeHead;
         private bool hasSafeHead;
 
+        /// <summary>When true, temporarily bypasses head collision pushback (e.g. during top-down inspect).</summary>
+        public bool SuppressBlocking { get; set; }
+
         private void Awake()
         {
             if (xrOrigin == null) xrOrigin = GetComponent<XROrigin>();
@@ -60,6 +63,11 @@ namespace XRFixIt.XR
 
         private void Resolve()
         {
+            if (SuppressBlocking)
+            {
+                hasSafeHead = false;
+                return;
+            }
             if (xrOrigin == null || xrOrigin.Camera == null || probe == null) return;
 
             Vector3 head = xrOrigin.Camera.transform.position;

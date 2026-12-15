@@ -34,10 +34,15 @@ namespace XRFixIt.XR
         private float pitchDegrees;
 
         /// <summary>
+        /// True when an external view controller (e.g. top-down laptop inspect) owns the desktop camera.
+        /// </summary>
+        public bool IsExternalCameraControlActive { get; private set; }
+
+        /// <summary>
         /// True when desktop WASD/mouse-look mode is actively driving the camera and CharacterController.
         /// </summary>
         public bool IsDesktopWalkActive =>
-            !IsXRDisplayActive() && !isSeated && (simulator == null || !useSimulatorWhileStanding);
+            !IsXRDisplayActive() && !IsExternalCameraControlActive && !isSeated && (simulator == null || !useSimulatorWhileStanding);
 
         /// <summary>
         /// Returns true when any XR display subsystem is actively running (headset connected/active).
@@ -92,9 +97,49 @@ namespace XRFixIt.XR
             ApplyModeState();
         }
 
+        /// <summary>
+        /// Temporarily pauses Desktop walking and XR Interaction Simulator camera control so an external
+        /// camera controller (e.g. top-down laptop inspect) can position the camera directly.
+        /// </summary>
+        public void SetExternalCameraControl(bool active)
+        {
+            if (IsExternalCameraControlActive == active) return;
+            IsExternalCameraControlActive = active;
+            verticalVelocity = 0f;
+
+            if (IsXRDisplayActive())
+            {
+                return;
+            }
+
+            if (active)
+            {
+                if (simulator == null)
+                {
+                    simulator = FindAnyObjectByType<XRInteractionSimulator>(FindObjectsInactive.Include);
+                }
+                if (simulator != null)
+                {
+                    simulator.enabled = false;
+                    if (simulator.interactionSimulatorUI != null)
+                    {
+                        simulator.interactionSimulatorUI.SetActive(false);
+                    }
+                }
+                if (cameraPoseDriver != null)
+                {
+                    cameraPoseDriver.enabled = false;
+                }
+            }
+            else
+            {
+                ApplyModeState();
+            }
+        }
+
         private void Update()
         {
-            if (PauseMenu.IsOpen) return;
+            if (PauseMenu.IsOpen || IsExternalCameraControlActive) return;
 
             if (IsXRDisplayActive())
             {

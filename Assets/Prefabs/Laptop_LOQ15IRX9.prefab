@@ -283,6 +283,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7100000000000000002}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7100000000000000003}
     - targetCorrespondingSourceObject: {fileID: 6722301057373711295, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
       insertIndex: -1
       addedObject: {fileID: 8721336687066086668}
@@ -4164,6 +4167,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.XR.LaptopDisassemblyManager
   missionManager: {fileID: 7100000000000000001}
+  inspectController: {fileID: 7100000000000000003}
   screwdriver: {fileID: 0}
   removedPartsTray: {fileID: 3090679578595068084}
   statusLabel: {fileID: 4331856310142258069}
@@ -4636,3 +4640,33 @@ MonoBehaviour:
   oldPasteVisual: {fileID: 0}
   freshPasteVisual: {fileID: 0}
   requireCleaningBeforeApply: 1
+--- !u!114 &7100000000000000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8804723936098026381}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8081b91086a4d2f8680f4e28d97fb7b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.XR.LaptopTopDownInspectController
+  xrOrigin: {fileID: 0}
+  chairSeat: {fileID: 0}
+  desktopFallback: {fileID: 0}
+  headCollisionBlocker: {fileID: 0}
+  story: {fileID: 0}
+  focusTarget: {fileID: 0}
+  focusLocalOffset: {x: 0, y: 0.015, z: 0}
+  desktopInspectHeight: 0.48
+  desktopBackOffset: 0.02
+  vrInspectHeight: 0.44
+  vrBackOffset: 0.05
+  transitionDuration: 0.45
+  vrLeanRadius: 0.35
+  vrLeanHeight: 0.25
+  toggleKey: 19
+  xrToggleHand: 512
+  toggleCooldown: 0.35
+  maxStandingTriggerDistance: 2.6

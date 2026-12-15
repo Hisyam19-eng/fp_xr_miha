@@ -21,6 +21,7 @@ namespace XRFixIt.XR
     {
         [Header("References")]
         [SerializeField] private MissionManager missionManager;
+        [SerializeField] private LaptopTopDownInspectController inspectController;
         [SerializeField] private ScrewdriverTool screwdriver;
         [SerializeField] private Transform removedPartsTray;
         [SerializeField] private TMP_Text statusLabel;
@@ -63,6 +64,7 @@ namespace XRFixIt.XR
         {
             story = FindFirstObjectByType<StorySequenceController>();
             if (missionManager == null) missionManager = GetComponent<MissionManager>();
+            if (inspectController == null) inspectController = GetComponent<LaptopTopDownInspectController>();
             if (screwdriver == null) screwdriver = FindAnyObjectByType<ScrewdriverTool>();
             if (parts == null || parts.Length == 0)
             {
@@ -87,12 +89,14 @@ namespace XRFixIt.XR
         {
             SubscribePartEvents(true);
             SubscribeMissionEvents(true);
+            if (inspectController != null) inspectController.OnInspectStateChanged += HandleInspectStateChanged;
         }
 
         private void OnDisable()
         {
             SubscribePartEvents(false);
             SubscribeMissionEvents(false);
+            if (inspectController != null) inspectController.OnInspectStateChanged -= HandleInspectStateChanged;
         }
 
         private void Update()
@@ -120,6 +124,13 @@ namespace XRFixIt.XR
         {
             if (missionPanel == null || !workbenchAvailable) return;
             Camera camera = playerCamera != null ? playerCamera : Camera.main;
+            if (inspectController != null && inspectController.IsInspecting)
+            {
+                Vector3 topDownHudPos = inspectController.FocusWorldPosition + inspectController.InspectForward * 0.20f + Vector3.up * 0.03f;
+                missionPanel.Place(topDownHudPos, camera, 0.00040f, inspectController.InspectForward);
+                return;
+            }
+
             if (!missionPanelPlaced && camera != null)
             {
                 Vector3 left = Vector3.ProjectOnPlane(-camera.transform.right, Vector3.up).normalized;
@@ -500,7 +511,15 @@ namespace XRFixIt.XR
             string feedback = showInteractionFeedback && hint != lastFeedbackMessage
                 ? $"\n<color=#69DDE5>{lastFeedbackMessage}</color>"
                 : "";
-            missionPanel.Show($"<b>{missionHeader}</b>\n{hint}{feedback}\n<size=75%>Komponen dilepas: {removedCount}/{total}</size>");
+            string inspectHint = "";
+            if (inspectController != null)
+            {
+                string keyLabel = inspectController.GetToggleHintLabel();
+                inspectHint = inspectController.IsInspecting
+                    ? $"  |  [{keyLabel}] Keluar Inspect"
+                    : $"  |  [{keyLabel}] Inspect Atas";
+            }
+            missionPanel.Show($"<b>{missionHeader}</b>\n{hint}{feedback}\n<size=75%>Komponen dilepas: {removedCount}/{total}{inspectHint}</size>");
         }
 
         private static bool IsPointerBlockedByUi()
@@ -563,5 +582,6 @@ namespace XRFixIt.XR
             RefreshHud();
         }
         private void HandleMissionStepUpdated(string _) => RefreshHud();
+        private void HandleInspectStateChanged(bool _) => RefreshHud();
     }
 }
