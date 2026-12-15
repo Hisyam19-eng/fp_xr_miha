@@ -1675,8 +1675,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.099999994, y: 2.07, z: 0.88}
-  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 0.16, y: 2.08, z: 0.92}
+  m_Center: {x: 0.04, y: 0, z: 0}
 --- !u!4 &738744681
 Transform:
   m_ObjectHideFlags: 0
@@ -4521,6 +4521,11 @@ MonoBehaviour:
     voiceClip: {fileID: 8300000, guid: 5ab08785a8b14857b0c4d1791e61ede0, type: 3}
     postDelaySeconds: 0.4
     fallbackReadDuration: 5.8
+  vrDoorRayDistance: 5
+  vrDoorTouchDistance: 0.35
+  doorHoverEmissionColor: {r: 0.14, g: 0.45, b: 0.62, a: 1}
+  doorHapticAmplitude: 0.3
+  doorHapticDuration: 0.08
 --- !u!114 &1991577558
 MonoBehaviour:
   m_ObjectHideFlags: 0

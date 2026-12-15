@@ -4,8 +4,11 @@ using System.Collections.Generic;
 using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.XR;
 using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
+using UnityEngine.XR.Interaction.Toolkit.Interactors.Casters;
 using XRFixIt.Audio;
 using XRFixIt.Gameplay;
 using XRFixIt.XR;
@@ -117,11 +120,30 @@ namespace XRFixIt.Story
             fallbackReadDuration = 4.5f
         };
 
+        [Header("VR Door Interaction")]
+        [SerializeField] private float vrDoorRayDistance = 5f;
+        [SerializeField] private float vrDoorTouchDistance = 0.35f;
+        [SerializeField] private Color doorHoverEmissionColor = new Color(0.14f, 0.45f, 0.62f, 1f);
+        [SerializeField] private float doorHapticAmplitude = 0.3f;
+        [SerializeField] private float doorHapticDuration = 0.08f;
+
+        private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+        private static readonly List<UnityEngine.XR.InputDevice> XrControllerDevices = new List<UnityEngine.XR.InputDevice>();
+
         private Coroutine doorKnockCoroutine;
         private bool doorOpened;
         private bool deskReadyTriggered;
+        private XROrigin xrOrigin;
         private Camera playerCamera;
         private AudioClip previewDoorKnock;
+        private Collider doorCollider;
+        private Renderer[] doorHighlightRenderers;
+        private MaterialPropertyBlock doorHighlightBlock;
+        private NearFarInteractor[] nearFarInteractors;
+        private bool wasLeftTriggerPressed;
+        private bool wasRightTriggerPressed;
+        private bool wasLeftGripPressed;
+        private bool wasRightGripPressed;
 
         /// <summary>Current story phase.</summary>
         public StoryPhase CurrentPhase { get; private set; } = StoryPhase.WakeUp;
@@ -136,11 +158,19 @@ namespace XRFixIt.Story
 
         private void Awake()
         {
-            if (missionManager == null) missionManager = FindFirstObjectByType<MissionManager>();
-            if (chairSeatController == null) chairSeatController = FindFirstObjectByType<ChairSeatController>();
-            if (dialogueManager == null) dialogueManager = FindFirstObjectByType<DialogueManager>();
-            if (backsoundManager == null) backsoundManager = FindFirstObjectByType<BacksoundManager>();
-            playerCamera = FindFirstObjectByType<XROrigin>()?.Camera;
+            if (missionManager == null) missionManager = FindAnyObjectByType<MissionManager>();
+            if (chairSeatController == null) chairSeatController = FindAnyObjectByType<ChairSeatController>();
+            if (dialogueManager == null) dialogueManager = FindAnyObjectByType<DialogueManager>();
+            if (backsoundManager == null) backsoundManager = FindAnyObjectByType<BacksoundManager>();
+            xrOrigin = FindAnyObjectByType<XROrigin>();
+            playerCamera = xrOrigin != null ? xrOrigin.Camera : Camera.main;
+            doorHighlightBlock = new MaterialPropertyBlock();
+
+            if (doorInteractable != null)
+            {
+                doorCollider = doorInteractable.GetComponentInChildren<Collider>();
+                ResolveDoorHighlightRenderers();
+            }
 
             if (doorKnockSource == null)
             {
@@ -157,7 +187,13 @@ namespace XRFixIt.Story
             {
                 missionManager.OnMissionCompleted += HandleMissionCompleted;
             }
-            if (doorInteractable != null) doorInteractable.selectEntered.AddListener(OnDoorSelected);
+            if (doorInteractable != null)
+            {
+                doorInteractable.selectEntered.AddListener(OnDoorSelected);
+                doorInteractable.activated.AddListener(OnDoorActivated);
+                doorInteractable.hoverEntered.AddListener(OnDoorHoverEntered);
+                doorInteractable.hoverExited.AddListener(OnDoorHoverExited);
+            }
         }
 
         private void OnDisable()
@@ -166,7 +202,14 @@ namespace XRFixIt.Story
             {
                 missionManager.OnMissionCompleted -= HandleMissionCompleted;
             }
-            if (doorInteractable != null) doorInteractable.selectEntered.RemoveListener(OnDoorSelected);
+            if (doorInteractable != null)
+            {
+                doorInteractable.selectEntered.RemoveListener(OnDoorSelected);
+                doorInteractable.activated.RemoveListener(OnDoorActivated);
+                doorInteractable.hoverEntered.RemoveListener(OnDoorHoverEntered);
+                doorInteractable.hoverExited.RemoveListener(OnDoorHoverExited);
+            }
+            SetDoorHighlight(false);
             StopDoorKnocking();
         }
 
@@ -187,9 +230,18 @@ namespace XRFixIt.Story
         {
             if (PauseMenu.IsOpen) return;
 
-            if (CurrentPhase == StoryPhase.WaitingForDoor && !doorOpened && IsDesktopDoorSelected())
+            bool leftTriggerRising = PollXrControllerButton(InputDeviceCharacteristics.Left, true, ref wasLeftTriggerPressed);
+            bool rightTriggerRising = PollXrControllerButton(InputDeviceCharacteristics.Right, true, ref wasRightTriggerPressed);
+            bool leftGripRising = PollXrControllerButton(InputDeviceCharacteristics.Left, false, ref wasLeftGripPressed);
+            bool rightGripRising = PollXrControllerButton(InputDeviceCharacteristics.Right, false, ref wasRightGripPressed);
+
+            if (CurrentPhase == StoryPhase.WaitingForDoor && !doorOpened)
             {
-                NotifyDoorOpened();
+                if (IsDesktopDoorSelected() ||
+                    TryCheckXrControllerDoorOpen(leftTriggerRising, rightTriggerRising, leftGripRising, rightGripRising))
+                {
+                    NotifyDoorOpened();
+                }
             }
 
             if (CurrentPhase == StoryPhase.WaitingAtDesk && !deskReadyTriggered &&
@@ -225,12 +277,260 @@ namespace XRFixIt.Story
         {
             if (PauseMenu.IsOpen || doorOpened || CurrentPhase != StoryPhase.WaitingForDoor) return;
             doorOpened = true;
+            SetDoorHighlight(false);
             StopDoorKnocking();
             dialogueManager?.SetPrompt(null);
             StartClientComplaintPhase();
         }
 
-        private void OnDoorSelected(SelectEnterEventArgs _) => NotifyDoorOpened();
+        private void OnDoorSelected(SelectEnterEventArgs args)
+        {
+            if (CurrentPhase != StoryPhase.WaitingForDoor || doorOpened || PauseMenu.IsOpen) return;
+            SendDoorHaptic(args.interactorObject, doorHapticAmplitude, doorHapticDuration);
+            NotifyDoorOpened();
+        }
+
+        private void OnDoorActivated(ActivateEventArgs args)
+        {
+            if (CurrentPhase != StoryPhase.WaitingForDoor || doorOpened || PauseMenu.IsOpen) return;
+            SendDoorHaptic(args.interactorObject, doorHapticAmplitude, doorHapticDuration);
+            NotifyDoorOpened();
+        }
+
+        private void OnDoorHoverEntered(HoverEnterEventArgs args)
+        {
+            if (CurrentPhase != StoryPhase.WaitingForDoor || doorOpened || PauseMenu.IsOpen) return;
+            SetDoorHighlight(true);
+            SendDoorHaptic(args.interactorObject, doorHapticAmplitude * 0.4f, 0.03f);
+        }
+
+        private void OnDoorHoverExited(HoverExitEventArgs _)
+        {
+            if (doorInteractable == null || !doorInteractable.isHovered)
+            {
+                SetDoorHighlight(false);
+            }
+        }
+
+        private bool TryCheckXrControllerDoorOpen(
+            bool leftTriggerRising,
+            bool rightTriggerRising,
+            bool leftGripRising,
+            bool rightGripRising)
+        {
+            if (doorInteractable == null) return false;
+            EnsureNearFarInteractors();
+
+            // 1. Check any interactor actively hovering the door (supports Trigger/Activate/UI Press and Grip/Select).
+            IReadOnlyList<IXRHoverInteractor> hovering = doorInteractable.interactorsHovering;
+            for (int i = 0; i < hovering.Count; i++)
+            {
+                IXRHoverInteractor hoverInteractor = hovering[i];
+                if (hoverInteractor == null) continue;
+
+                bool pressed = false;
+                if (hoverInteractor is NearFarInteractor nf)
+                {
+                    pressed = IsInteractorActionPressed(nf, leftTriggerRising, rightTriggerRising, leftGripRising, rightGripRising);
+                }
+                else if (hoverInteractor is XRBaseInputInteractor inputInteractor)
+                {
+                    pressed = inputInteractor.activateInput.ReadWasPerformedThisFrame() ||
+                              inputInteractor.selectInput.ReadWasPerformedThisFrame() ||
+                              IsHandActionRising(inputInteractor.handedness, leftTriggerRising, rightTriggerRising, leftGripRising, rightGripRising);
+                }
+
+                if (pressed)
+                {
+                    SendDoorHaptic(hoverInteractor, doorHapticAmplitude, doorHapticDuration);
+                    return true;
+                }
+            }
+
+            // 2. Fallback: direct controller raycast / near touch against the door collider when Trigger or Grip is pressed.
+            if (nearFarInteractors == null) return false;
+            for (int i = 0; i < nearFarInteractors.Length; i++)
+            {
+                NearFarInteractor nf = nearFarInteractors[i];
+                if (nf == null || !nf.isActiveAndEnabled) continue;
+
+                if (!IsInteractorActionPressed(nf, leftTriggerRising, rightTriggerRising, leftGripRising, rightGripRising))
+                {
+                    continue;
+                }
+
+                if (IsInteractorPointingAtOrTouchingDoor(nf))
+                {
+                    SendDoorHaptic(nf, doorHapticAmplitude, doorHapticDuration);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsInteractorActionPressed(
+            NearFarInteractor nf,
+            bool leftTriggerRising,
+            bool rightTriggerRising,
+            bool leftGripRising,
+            bool rightGripRising)
+        {
+            if (nf.activateInput.ReadWasPerformedThisFrame() ||
+                nf.uiPressInput.ReadWasPerformedThisFrame() ||
+                nf.selectInput.ReadWasPerformedThisFrame())
+            {
+                return true;
+            }
+
+            return IsHandActionRising(nf.handedness, leftTriggerRising, rightTriggerRising, leftGripRising, rightGripRising);
+        }
+
+        private static bool IsHandActionRising(
+            InteractorHandedness handedness,
+            bool leftTriggerRising,
+            bool rightTriggerRising,
+            bool leftGripRising,
+            bool rightGripRising)
+        {
+            if (handedness == InteractorHandedness.Left) return leftTriggerRising || leftGripRising;
+            if (handedness == InteractorHandedness.Right) return rightTriggerRising || rightGripRising;
+            return leftTriggerRising || rightTriggerRising || leftGripRising || rightGripRising;
+        }
+
+        private bool IsInteractorPointingAtOrTouchingDoor(NearFarInteractor nf)
+        {
+            if (doorInteractable == null) return false;
+            if (doorCollider == null) doorCollider = doorInteractable.GetComponentInChildren<Collider>();
+            if (doorCollider == null) return false;
+
+            Transform originTransform = nf.transform;
+            CurveInteractionCaster farCaster = nf.GetComponent<CurveInteractionCaster>();
+            if (farCaster != null && farCaster.castOrigin != null)
+            {
+                originTransform = farCaster.castOrigin;
+            }
+
+            // Near touch / reach check (e.g. standing right in front of the door handle)
+            Vector3 closest = doorCollider.ClosestPoint(originTransform.position);
+            if ((closest - originTransform.position).sqrMagnitude <= vrDoorTouchDistance * vrDoorTouchDistance)
+            {
+                return true;
+            }
+
+            // Far raycast check from the controller pointer toward the door
+            Ray ray = new Ray(originTransform.position, originTransform.forward);
+            if (Physics.Raycast(ray, out RaycastHit hit, vrDoorRayDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.collider == doorCollider ||
+                    hit.collider.GetComponentInParent<XRSimpleInteractable>() == doorInteractable)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void EnsureNearFarInteractors()
+        {
+            if (nearFarInteractors != null && nearFarInteractors.Length > 0) return;
+            if (xrOrigin == null) xrOrigin = FindAnyObjectByType<XROrigin>();
+            if (xrOrigin != null)
+            {
+                nearFarInteractors = xrOrigin.GetComponentsInChildren<NearFarInteractor>(true);
+            }
+            else
+            {
+                nearFarInteractors = FindObjectsByType<NearFarInteractor>(FindObjectsInactive.Include);
+            }
+        }
+
+        private static bool PollXrControllerButton(
+            InputDeviceCharacteristics handMask,
+            bool isTrigger,
+            ref bool wasPressed)
+        {
+            XrControllerDevices.Clear();
+            InputDevices.GetDevicesWithCharacteristics(InputDeviceCharacteristics.Controller | handMask, XrControllerDevices);
+
+            bool pressed = false;
+            for (int i = 0; i < XrControllerDevices.Count; i++)
+            {
+                UnityEngine.XR.InputDevice dev = XrControllerDevices[i];
+                if (isTrigger)
+                {
+                    if ((dev.TryGetFeatureValue(UnityEngine.XR.CommonUsages.triggerButton, out bool btn) && btn) ||
+                        (dev.TryGetFeatureValue(UnityEngine.XR.CommonUsages.trigger, out float val) && val > 0.5f))
+                    {
+                        pressed = true;
+                        break;
+                    }
+                }
+                else
+                {
+                    if ((dev.TryGetFeatureValue(UnityEngine.XR.CommonUsages.gripButton, out bool btn) && btn) ||
+                        (dev.TryGetFeatureValue(UnityEngine.XR.CommonUsages.grip, out float val) && val > 0.5f))
+                    {
+                        pressed = true;
+                        break;
+                    }
+                }
+            }
+
+            bool risingEdge = pressed && !wasPressed;
+            wasPressed = pressed;
+            return risingEdge;
+        }
+
+        private void ResolveDoorHighlightRenderers()
+        {
+            if (doorInteractable == null) return;
+            Renderer[] ownRenderers = doorInteractable.GetComponentsInChildren<Renderer>(true);
+            if (ownRenderers.Length > 0)
+            {
+                doorHighlightRenderers = ownRenderers;
+                return;
+            }
+
+            Vector3 doorCenter = doorCollider != null ? doorCollider.bounds.center : doorInteractable.transform.position;
+            Renderer[] allRenderers = FindObjectsByType<Renderer>(FindObjectsInactive.Exclude);
+            var matched = new List<Renderer>(4);
+            for (int i = 0; i < allRenderers.Length; i++)
+            {
+                Renderer r = allRenderers[i];
+                if (r == null) continue;
+                string lower = r.name.ToLowerInvariant();
+                if (!lower.Contains("daun_pintu") && !lower.Contains("gagang_pintu")) continue;
+                if ((r.bounds.center - doorCenter).sqrMagnitude <= 1.0f)
+                {
+                    matched.Add(r);
+                }
+            }
+            doorHighlightRenderers = matched.ToArray();
+        }
+
+        private void SetDoorHighlight(bool highlighted)
+        {
+            if (doorHighlightRenderers == null || doorHighlightRenderers.Length == 0 || doorHighlightBlock == null) return;
+            Color emission = highlighted ? doorHoverEmissionColor : Color.black;
+            for (int i = 0; i < doorHighlightRenderers.Length; i++)
+            {
+                Renderer r = doorHighlightRenderers[i];
+                if (r == null) continue;
+                r.GetPropertyBlock(doorHighlightBlock);
+                doorHighlightBlock.SetColor(EmissionColorId, emission);
+                r.SetPropertyBlock(doorHighlightBlock);
+            }
+        }
+
+        private static void SendDoorHaptic(IXRInteractor interactor, float amplitude, float duration)
+        {
+            if (interactor is XRBaseInputInteractor inputInteractor)
+            {
+                inputInteractor.SendHapticImpulse(amplitude, duration);
+            }
+        }
 
         private bool IsDesktopDoorSelected()
         {
@@ -292,7 +592,11 @@ namespace XRFixIt.Story
             }
 
             SetPhase(StoryPhase.WaitingForDoor);
-            string doorPrompt = "Ada yang mengetuk. Pilih pintu untuk merespons.";
+            if (doorInteractable != null && doorInteractable.isHovered)
+            {
+                SetDoorHighlight(true);
+            }
+            string doorPrompt = "Ada yang mengetuk. Arahkan controller ke pintu lalu tekan Trigger/Grip untuk membuka.";
             if (!DesktopFallbackLocomotion.IsXRDisplayActive() && debugOpenDoorKey != Key.None)
                 doorPrompt = $"Ada yang mengetuk. Klik pintu atau tekan {debugOpenDoorKey} untuk merespons.";
             dialogueManager?.SetPrompt(doorPrompt);
