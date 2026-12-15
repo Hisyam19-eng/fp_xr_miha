@@ -175,6 +175,11 @@ namespace XRFixIt.XR
                 }
             }
 
+            if (missionManager != null && missionManager.RequiresCabinetActionBeforeReinstall(part, out reason))
+            {
+                return false;
+            }
+
             if (part.RequiresScrewdriver && DesktopFallbackLocomotion.IsXRDisplayActive())
             {
                 if (screwdriver == null) screwdriver = FindAnyObjectByType<ScrewdriverTool>();
@@ -231,6 +236,11 @@ namespace XRFixIt.XR
                         }
                     }
                 }
+            }
+
+            if (missionManager != null && missionManager.RequiresCabinetActionBeforeReinstall(part, out reason))
+            {
+                return false;
             }
 
             if (checkTool && part.RequiresScrewdriver && DesktopFallbackLocomotion.IsXRDisplayActive())
@@ -615,6 +625,8 @@ namespace XRFixIt.XR
 
         private void HandleDesktopPartClick()
         {
+            if (SparePartItem.ActiveDesktopHeldItem != null) return;
+
             Mouse mouse = Mouse.current;
             if (mouse == null) return;
 
@@ -706,6 +718,9 @@ namespace XRFixIt.XR
                 }
             }
         }
+
+        /// <summary>Displays a feedback message on the disassembly status HUD.</summary>
+        public void ShowFeedback(string message) => SetFeedback(message);
 
         private void SetFeedback(string message)
         {

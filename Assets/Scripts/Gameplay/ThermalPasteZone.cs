@@ -1,5 +1,9 @@
 using System;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.XR.Interaction.Toolkit;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using XRFixIt.XR;
 
 namespace XRFixIt.Gameplay
@@ -24,9 +28,12 @@ namespace XRFixIt.Gameplay
         [SerializeField] private string heatsinkPartName = "Modul Cooling & Heatsink";
         [SerializeField] private GameObject oldPasteVisual;
         [SerializeField] private GameObject freshPasteVisual;
+        [SerializeField] private Collider pasteInteractionCollider;
+        [SerializeField] private XRSimpleInteractable pasteInteractable;
 
         [Header("Rules")]
         [SerializeField] private bool requireCleaningBeforeApply = true;
+        [SerializeField] private float desktopInteractDistance = 3.5f;
 
         /// <summary>Current thermal paste state on the CPU.</summary>
         public ThermalPasteState State { get; private set; } = ThermalPasteState.OldPaste;
@@ -41,6 +48,66 @@ namespace XRFixIt.Gameplay
                 disassemblyManager = GetComponentInParent<LaptopDisassemblyManager>();
             }
             RefreshVisuals();
+        }
+
+        private void OnEnable()
+        {
+            if (pasteInteractable != null)
+            {
+                pasteInteractable.selectEntered.AddListener(OnPasteZoneSelected);
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (pasteInteractable != null)
+            {
+                pasteInteractable.selectEntered.RemoveListener(OnPasteZoneSelected);
+            }
+        }
+
+        private void Update()
+        {
+            if (DesktopFallbackLocomotion.IsXRDisplayActive()) return;
+            if (SparePartItem.ActiveDesktopHeldItem != null) return;
+            if (State != ThermalPasteState.OldPaste || !IsCpuExposed()) return;
+
+            Mouse mouse = Mouse.current;
+            if (mouse == null || !mouse.leftButton.wasPressedThisFrame) return;
+            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
+
+            Camera cam = Camera.main;
+            if (cam == null) return;
+
+            Ray ray = cam.ScreenPointToRay(mouse.position.ReadValue());
+            if (!Physics.Raycast(ray, out RaycastHit hit, desktopInteractDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide))
+            {
+                return;
+            }
+
+            if (IsPasteZoneHit(hit.collider))
+            {
+                if (CleanOldPaste())
+                {
+                    disassemblyManager?.ShowFeedback("Pasta termal lama dibersihkan! Ambil Pasta Termal dari lemari.");
+                }
+            }
+        }
+
+        private void OnPasteZoneSelected(SelectEnterEventArgs _)
+        {
+            if (CleanOldPaste())
+            {
+                disassemblyManager?.ShowFeedback("Pasta termal lama dibersihkan! Ambil Pasta Termal dari lemari.");
+            }
+        }
+
+        private bool IsPasteZoneHit(Collider hitCol)
+        {
+            if (hitCol == null) return false;
+            if (pasteInteractionCollider != null && hitCol == pasteInteractionCollider) return true;
+            if (oldPasteVisual != null && hitCol.transform.IsChildOf(oldPasteVisual.transform)) return true;
+            return false;
         }
 
         /// <summary>True when the heatsink is removed so the CPU die is exposed.</summary>

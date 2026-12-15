@@ -165,6 +165,58 @@ namespace XRFixIt.Gameplay
             return true;
         }
 
+        /// <summary>
+        /// True when the active mission requires taking a replacement part or thermal paste from the
+        /// cabinet before reinstalling <paramref name="part"/>.
+        /// </summary>
+        public bool RequiresCabinetActionBeforeReinstall(LaptopDisassemblyPart part, out string reason)
+        {
+            reason = null;
+            if (Status != MissionStatus.InProgress || ActiveMission == null || part == null)
+            {
+                return false;
+            }
+
+            switch (ActiveMission.missionType)
+            {
+                case RepairMissionType.ReplaceBattery:
+                    if (!part.HasNewReplacement && IsPartMatch(part, batteryPartName))
+                    {
+                        reason = "Ambil Baterai baru dari lemari terlebih dahulu!";
+                        return true;
+                    }
+                    break;
+
+                case RepairMissionType.AddRam:
+                    if (!part.HasNewReplacement && IsPartMatch(part, ramPartName))
+                    {
+                        reason = "Ambil Modul RAM baru dari lemari terlebih dahulu!";
+                        return true;
+                    }
+                    break;
+
+                case RepairMissionType.ReplaceThermalPaste:
+                    if (IsPartMatch(part, heatsinkPartName) &&
+                        thermalPasteZone != null &&
+                        thermalPasteZone.State != ThermalPasteState.FreshPasteApplied)
+                    {
+                        reason = thermalPasteZone.State == ThermalPasteState.OldPaste
+                            ? "Bersihkan pasta termal lama pada CPU dulu!"
+                            : "Ambil Pasta Termal dari lemari dan oleskan ke CPU dulu!";
+                        return true;
+                    }
+                    break;
+            }
+
+            return false;
+        }
+
+        private static bool IsPartMatch(LaptopDisassemblyPart part, string expectedName)
+        {
+            return string.Equals(part.DisplayName, expectedName, StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(part.name, expectedName, StringComparison.OrdinalIgnoreCase);
+        }
+
         /// <summary>Evaluates the active mission's progress and completes it when all rules pass.</summary>
         public void EvaluateMissionProgress()
         {
