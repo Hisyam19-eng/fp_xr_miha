@@ -3848,6 +3848,7 @@ GameObject:
   - component: {fileID: 1991577559}
   - component: {fileID: 1991577558}
   - component: {fileID: 1991577557}
+  - component: {fileID: 1991577561}
   m_Layer: 0
   m_Name: Repair Story
   m_TagString: Untagged
@@ -3986,6 +3987,18 @@ Transform:
   - {fileID: 738744681}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1991577561
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1991577556}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bb3731721eb0eaf41906c4dd32083f6d, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.XR.PauseMenu
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
