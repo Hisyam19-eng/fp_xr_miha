@@ -37,8 +37,10 @@ namespace XRFixIt.Story
         [Header("Door Knock SFX")]
         [SerializeField] private AudioSource doorKnockSource;
         [SerializeField] private AudioClip doorKnockClip;
-        [SerializeField] private float doorKnockInterval = 4.5f;
-        [SerializeField] private float doorReminderDelay = 18f;
+        [SerializeField] private float doorKnockInterval = 3.5f;
+        [SerializeField] private float doorReminderDelay = 12f;
+        [Tooltip("Auto-advance to Client arrival after this many seconds if no door trigger is wired yet (0 = wait forever until NotifyDoorOpened).")]
+        [SerializeField] private float doorAutoOpenTimeout = 8f;
 
         [Header("Testing / Flow Options")]
         [SerializeField] private bool playStoryOnStart = true;
@@ -127,6 +129,14 @@ namespace XRFixIt.Story
             if (chairSeatController == null) chairSeatController = FindFirstObjectByType<ChairSeatController>();
             if (dialogueManager == null) dialogueManager = FindFirstObjectByType<DialogueManager>();
             if (backsoundManager == null) backsoundManager = FindFirstObjectByType<BacksoundManager>();
+
+            if (doorKnockSource == null)
+            {
+                doorKnockSource = gameObject.AddComponent<AudioSource>();
+                doorKnockSource.playOnAwake = false;
+                doorKnockSource.loop = false;
+                doorKnockSource.spatialBlend = 0f;
+            }
         }
 
         private void OnEnable()
@@ -250,8 +260,15 @@ namespace XRFixIt.Story
                     doorKnockSource.PlayOneShot(doorKnockClip);
                 }
 
-                yield return new WaitForSeconds(Mathf.Max(1.5f, doorKnockInterval));
-                elapsed += Mathf.Max(1.5f, doorKnockInterval);
+                float waitStep = Mathf.Max(1.5f, doorKnockInterval);
+                yield return new WaitForSeconds(waitStep);
+                elapsed += waitStep;
+
+                if (doorAutoOpenTimeout > 0f && elapsed >= doorAutoOpenTimeout)
+                {
+                    NotifyDoorOpened();
+                    yield break;
+                }
 
                 if (!reminderPlayed && elapsed >= doorReminderDelay && dialogueManager != null && !dialogueManager.IsPlaying)
                 {
