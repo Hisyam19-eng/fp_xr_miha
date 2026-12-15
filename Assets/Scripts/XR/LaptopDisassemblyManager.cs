@@ -7,6 +7,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 using XRFixIt.Gameplay;
+using XRFixIt.Story;
 
 namespace XRFixIt.XR
 {
@@ -46,6 +47,8 @@ namespace XRFixIt.XR
         private Camera playerCamera;
         private Vector3 missionPanelOffset;
         private bool missionPanelPlaced;
+        private StorySequenceController story;
+        private bool workbenchAvailable;
 
         /// <summary>Read-only list of all tracked disassembly parts on this laptop.</summary>
         public IReadOnlyList<LaptopDisassemblyPart> Parts => parts;
@@ -58,6 +61,7 @@ namespace XRFixIt.XR
 
         private void Awake()
         {
+            story = FindFirstObjectByType<StorySequenceController>();
             if (missionManager == null) missionManager = GetComponent<MissionManager>();
             if (screwdriver == null) screwdriver = FindAnyObjectByType<ScrewdriverTool>();
             if (parts == null || parts.Length == 0)
@@ -74,7 +78,8 @@ namespace XRFixIt.XR
                 missionPanel = new WorldTextPanel(transform, "Mission HUD", 465f, false);
                 statusLabel.enabled = false;
             }
-            SetPartsInteractive(true);
+            workbenchAvailable = CanUseWorkbench;
+            SetPartsInteractive(workbenchAvailable);
             RefreshHud();
         }
 
@@ -92,6 +97,15 @@ namespace XRFixIt.XR
 
         private void Update()
         {
+            if (workbenchAvailable != CanUseWorkbench)
+            {
+                workbenchAvailable = CanUseWorkbench;
+                SetPartsInteractive(workbenchAvailable);
+                desktopClickStartedOnPart = false;
+                RefreshHud();
+            }
+            if (!workbenchAvailable) return;
+
             CheckPhysicalScrewdriverTouch();
 
             if (!DesktopFallbackLocomotion.IsXRDisplayActive())
@@ -100,9 +114,11 @@ namespace XRFixIt.XR
             }
         }
 
+        private bool CanUseWorkbench => story == null || story.CanUseWorkbench;
+
         private void LateUpdate()
         {
-            if (missionPanel == null) return;
+            if (missionPanel == null || !workbenchAvailable) return;
             Camera camera = playerCamera != null ? playerCamera : Camera.main;
             if (!missionPanelPlaced && camera != null)
             {
@@ -283,7 +299,7 @@ namespace XRFixIt.XR
         /// <summary>Attempts to remove or reinstall <paramref name="part"/> and updates HUD/haptics.</summary>
         public bool TryInteract(LaptopDisassemblyPart part, IXRInteractor interactor = null)
         {
-            if (part == null || part.IsAnimating)
+            if (!CanUseWorkbench || part == null || part.IsAnimating)
             {
                 return false;
             }
@@ -460,6 +476,12 @@ namespace XRFixIt.XR
         private void RefreshHud()
         {
             if (missionPanel == null) return;
+            if (!CanUseWorkbench)
+            {
+                missionPanel.Show(null);
+                return;
+            }
+
             int removedCount = 0;
             int total = parts != null ? parts.Length : 0;
             for (int i = 0; i < total; i++)

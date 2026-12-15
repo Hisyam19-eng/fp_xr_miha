@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using XRFixIt.Gameplay;
+using XRFixIt.Story;
 using XRFixIt.XR;
 
 namespace XRFixIt.AI
@@ -71,6 +72,8 @@ namespace XRFixIt.AI
         private float guidanceUntil;
         private bool guidancePending;
         private string subtitleText;
+        private StorySequenceController story;
+        private bool storyPaused;
 
         public MihaAssistantState State { get; private set; } = MihaAssistantState.Idle;
 
@@ -79,6 +82,7 @@ namespace XRFixIt.AI
             if (disassemblyManager == null) disassemblyManager = FindAnyObjectByType<LaptopDisassemblyManager>();
             if (missionManager == null) missionManager = FindAnyObjectByType<MissionManager>();
             if (xrOrigin == null) xrOrigin = FindAnyObjectByType<XROrigin>();
+            story = FindFirstObjectByType<StorySequenceController>();
 
             EnsureAudioSource();
             EnsureSubtitleLabel();
@@ -127,6 +131,28 @@ namespace XRFixIt.AI
 
         private void Update()
         {
+            if (!CanUseAssistant)
+            {
+                if (!storyPaused)
+                {
+                    CancelVoiceTurn();
+                    ClearGuidance();
+                    SetSubtitle(null);
+                    storyPaused = true;
+                }
+                // A button held across dialogue must be released before starting a new recording.
+                wasPttPressed = IsPushToTalkPressed();
+                if (lookAtUser) UpdateLookAtUser();
+                return;
+            }
+
+            if (storyPaused)
+            {
+                storyPaused = false;
+                guidancePending = true;
+                SetSubtitle(BuildIdleHint());
+            }
+
             if (guidancePending && State == MihaAssistantState.Idle)
             {
                 guidancePending = false;
@@ -186,15 +212,17 @@ namespace XRFixIt.AI
             }
 #endif
 
-            if (string.IsNullOrEmpty(subtitleText)) SetSubtitle(BuildIdleHint());
+            if (CanUseAssistant && string.IsNullOrEmpty(subtitleText)) SetSubtitle(BuildIdleHint());
         }
+
+        private bool CanUseAssistant => story == null || story.CanUseWorkbench;
 
         // ---------------------------------------------------------------- public API
 
         /// <summary>Sends a text question directly to Miha (useful for UI buttons or desktop testing).</summary>
         public void AskQuestion(string question)
         {
-            if (string.IsNullOrWhiteSpace(question) || State != MihaAssistantState.Idle) return;
+            if (!CanUseAssistant || string.IsNullOrWhiteSpace(question) || State != MihaAssistantState.Idle) return;
             if (config == null || !config.CanMakeRequests)
             {
                 ShowMissionGuidance();
@@ -555,7 +583,7 @@ namespace XRFixIt.AI
 
         public void ShowMissionGuidance()
         {
-            if (State != MihaAssistantState.Idle) return;
+            if (!CanUseAssistant || State != MihaAssistantState.Idle) return;
             if (missionManager == null || missionManager.Status == MissionStatus.NotStarted)
             {
                 SetSubtitle(BuildIdleHint());
