@@ -39,6 +39,18 @@ namespace XRFixIt.AI
         }
 
         [Serializable]
+        private sealed class DeepSeekChatRequest : ChatRequest
+        {
+            public ThinkingMode thinking = new ThinkingMode();
+        }
+
+        [Serializable]
+        private sealed class ThinkingMode
+        {
+            public string type = "disabled";
+        }
+
+        [Serializable]
         private class ChatResponse
         {
             public ChatChoice[] choices;
@@ -65,6 +77,14 @@ namespace XRFixIt.AI
             public string response_format = "wav";
         }
 
+        [Serializable]
+        private sealed class DeepSeekTtsRequest
+        {
+            public string text;
+            public string voice_id;
+            public string format = "pcm";
+        }
+
         /// <summary>Transcribes WAV audio bytes using Sumopod's /audio/transcriptions endpoint.</summary>
         public static IEnumerator TranscribeAsync(
             SumopodConfigData config,
@@ -72,9 +92,9 @@ namespace XRFixIt.AI
             Action<string> onSuccess,
             Action<string> onError)
         {
-            if (config == null || !config.HasValidApiKey)
+            if (config == null || !config.CanMakeRequests)
             {
-                onError?.Invoke("API key Sumopod belum diatur.");
+                onError?.Invoke("Layanan Miha belum dikonfigurasi.");
                 yield break;
             }
 
@@ -86,29 +106,30 @@ namespace XRFixIt.AI
 
             List<IMultipartFormSection> form = new List<IMultipartFormSection>
             {
-                new MultipartFormFileSection("file", wavBytes, "speech.wav", "audio/wav"),
-                new MultipartFormDataSection("model", config.sttModel)
+                new MultipartFormFileSection("file", wavBytes, "speech.wav", "audio/wav")
             };
 
-            if (!string.IsNullOrWhiteSpace(config.sttLanguage))
+            if (!config.UsesDeepSeek)
             {
-                form.Add(new MultipartFormDataSection("language", config.sttLanguage));
+                form.Add(new MultipartFormDataSection("model", config.sttModel));
+                if (!string.IsNullOrWhiteSpace(config.sttLanguage))
+                    form.Add(new MultipartFormDataSection("language", config.sttLanguage));
             }
 
-            string url = $"{config.NormalizedBaseUrl}/audio/transcriptions";
+            string path = config.UsesDeepSeek ? "/tools/asr" : "/audio/transcriptions";
+            string url = config.NormalizedBaseUrl + path;
             using (UnityWebRequest req = UnityWebRequest.Post(url, form))
             {
-                req.SetRequestHeader("Authorization", $"Bearer {config.apiKey}");
-                req.timeout = 30;
+                ConfigureRequest(req, config);
                 yield return req.SendWebRequest();
 
                 if (req.result != UnityWebRequest.Result.Success)
                 {
-                    onError?.Invoke($"STT error ({req.responseCode}): {ExtractError(req)}");
+                    onError?.Invoke($"STT error ({req.responseCode}): {req.error}");
                     yield break;
                 }
 
-                SttResponse parsed = JsonUtility.FromJson<SttResponse>(req.downloadHandler.text);
+                SttResponse parsed = ReadResponse<SttResponse>(req.downloadHandler.text);
                 onSuccess?.Invoke(parsed != null ? (parsed.text ?? string.Empty).Trim() : string.Empty);
             }
         }
@@ -120,17 +141,16 @@ namespace XRFixIt.AI
             Action<string> onSuccess,
             Action<string> onError)
         {
-            if (config == null || !config.HasValidApiKey)
+            if (config == null || !config.CanMakeRequests)
             {
-                onError?.Invoke("API key Sumopod belum diatur.");
+                onError?.Invoke("Layanan Miha belum dikonfigurasi.");
                 yield break;
             }
 
-            ChatRequest payload = new ChatRequest
-            {
-                model = config.chatModel,
-                messages = messages
-            };
+            ChatRequest payload = config.UsesDeepSeek ? new DeepSeekChatRequest() : new ChatRequest();
+            payload.model = config.chatModel;
+            payload.messages = messages;
+            if (config.UsesDeepSeek) payload.max_tokens = 120;
 
             string json = JsonUtility.ToJson(payload);
             string url = $"{config.NormalizedBaseUrl}/chat/completions";
@@ -141,18 +161,17 @@ namespace XRFixIt.AI
                 req.uploadHandler = new UploadHandlerRaw(bodyRaw);
                 req.downloadHandler = new DownloadHandlerBuffer();
                 req.SetRequestHeader("Content-Type", "application/json");
-                req.SetRequestHeader("Authorization", $"Bearer {config.apiKey}");
-                req.timeout = 30;
+                ConfigureRequest(req, config);
 
                 yield return req.SendWebRequest();
 
                 if (req.result != UnityWebRequest.Result.Success)
                 {
-                    onError?.Invoke($"LLM error ({req.responseCode}): {ExtractError(req)}");
+                    onError?.Invoke($"LLM error ({req.responseCode}): {req.error}");
                     yield break;
                 }
 
-                ChatResponse parsed = JsonUtility.FromJson<ChatResponse>(req.downloadHandler.text);
+                ChatResponse parsed = ReadResponse<ChatResponse>(req.downloadHandler.text);
                 string reply = parsed != null && parsed.choices != null && parsed.choices.Length > 0 && parsed.choices[0].message != null
                     ? parsed.choices[0].message.content
                     : string.Empty;
@@ -167,9 +186,9 @@ namespace XRFixIt.AI
             Action<AudioClip> onSuccess,
             Action<string> onError)
         {
-            if (config == null || !config.HasValidApiKey)
+            if (config == null || !config.CanMakeRequests)
             {
-                onError?.Invoke("API key Sumopod belum diatur.");
+                onError?.Invoke("Layanan Miha belum dikonfigurasi.");
                 yield break;
             }
 
@@ -179,16 +198,11 @@ namespace XRFixIt.AI
                 yield break;
             }
 
-            TtsRequest payload = new TtsRequest
-            {
-                model = config.ttsModel,
-                input = text,
-                voice = config.ttsVoice,
-                response_format = "wav"
-            };
-
-            string json = JsonUtility.ToJson(payload);
-            string url = $"{config.NormalizedBaseUrl}/audio/speech";
+            string json = config.UsesDeepSeek
+                ? JsonUtility.ToJson(new DeepSeekTtsRequest { text = text, voice_id = config.ttsVoice })
+                : JsonUtility.ToJson(new TtsRequest { model = config.ttsModel, input = text, voice = config.ttsVoice });
+            string path = config.UsesDeepSeek ? "/tools/tts" : "/audio/speech";
+            string url = config.NormalizedBaseUrl + path;
 
             using (UnityWebRequest req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST))
             {
@@ -196,21 +210,22 @@ namespace XRFixIt.AI
                 req.uploadHandler = new UploadHandlerRaw(bodyRaw);
                 req.downloadHandler = new DownloadHandlerBuffer();
                 req.SetRequestHeader("Content-Type", "application/json");
-                req.SetRequestHeader("Authorization", $"Bearer {config.apiKey}");
-                req.timeout = 30;
+                ConfigureRequest(req, config);
 
                 yield return req.SendWebRequest();
 
                 if (req.result != UnityWebRequest.Result.Success)
                 {
-                    onError?.Invoke($"TTS error ({req.responseCode}): {ExtractError(req)}");
+                    onError?.Invoke($"TTS error ({req.responseCode}): {req.error}");
                     yield break;
                 }
 
-                AudioClip clip = WavUtility.ToAudioClip(req.downloadHandler.data, "MihaTTS");
+                AudioClip clip = config.UsesDeepSeek
+                    ? WavUtility.FromPcmBytes(req.downloadHandler.data, 1, 24000, "MihaTTS")
+                    : WavUtility.ToAudioClip(req.downloadHandler.data, "MihaTTS");
                 if (clip == null)
                 {
-                    onError?.Invoke("Gagal decode audio WAV dari TTS.");
+                    onError?.Invoke("Audio dari layanan suara tidak dapat diputar.");
                     yield break;
                 }
 
@@ -218,10 +233,23 @@ namespace XRFixIt.AI
             }
         }
 
-        private static string ExtractError(UnityWebRequest req)
+        private static T ReadResponse<T>(string body) where T : class
         {
-            string body = req.downloadHandler != null ? req.downloadHandler.text : null;
-            return string.IsNullOrWhiteSpace(body) ? req.error : body;
+            try
+            {
+                return JsonUtility.FromJson<T>(body);
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
+        }
+
+        private static void ConfigureRequest(UnityWebRequest request, SumopodConfigData config)
+        {
+            if (!config.UsesBackend)
+                request.SetRequestHeader("Authorization", $"Bearer {config.apiKey}");
+            request.timeout = 20;
         }
     }
 }
