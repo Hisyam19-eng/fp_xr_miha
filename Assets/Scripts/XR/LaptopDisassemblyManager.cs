@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using TMPro;
+using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -40,6 +41,11 @@ namespace XRFixIt.XR
         private bool desktopClickStartedOnPart;
         private float desktopDragDistance;
         private string lastFeedbackMessage = "Klik komponen atau pakai obeng pada sekrup";
+        private bool showInteractionFeedback;
+        private WorldTextPanel missionPanel;
+        private Camera playerCamera;
+        private Vector3 missionPanelOffset;
+        private bool missionPanelPlaced;
 
         /// <summary>Read-only list of all tracked disassembly parts on this laptop.</summary>
         public IReadOnlyList<LaptopDisassemblyPart> Parts => parts;
@@ -62,6 +68,12 @@ namespace XRFixIt.XR
 
         private void Start()
         {
+            if (statusLabel != null)
+            {
+                playerCamera = FindAnyObjectByType<XROrigin>()?.Camera;
+                missionPanel = new WorldTextPanel(transform, "Mission HUD", 465f, false);
+                statusLabel.enabled = false;
+            }
             SetPartsInteractive(true);
             RefreshHud();
         }
@@ -86,6 +98,20 @@ namespace XRFixIt.XR
             {
                 HandleDesktopPartClick();
             }
+        }
+
+        private void LateUpdate()
+        {
+            if (missionPanel == null) return;
+            Camera camera = playerCamera != null ? playerCamera : Camera.main;
+            if (!missionPanelPlaced && camera != null)
+            {
+                Vector3 left = Vector3.ProjectOnPlane(-camera.transform.right, Vector3.up).normalized;
+                missionPanelOffset = left * 0.17f + Vector3.up * 0.22f;
+                missionPanelPlaced = true;
+            }
+            if (!missionPanelPlaced) return;
+            missionPanel.Place(statusLabel.transform.position + missionPanelOffset, camera, 0.00058f);
         }
 
         // ---------------------------------------------------------------- public validation & actions
@@ -427,14 +453,13 @@ namespace XRFixIt.XR
         private void SetFeedback(string message)
         {
             lastFeedbackMessage = message;
+            showInteractionFeedback = true;
             RefreshHud();
         }
 
         private void RefreshHud()
         {
-            if (statusLabel == null) return;
-            statusLabel.gameObject.SetActive(true);
-
+            if (missionPanel == null) return;
             int removedCount = 0;
             int total = parts != null ? parts.Length : 0;
             for (int i = 0; i < total; i++)
@@ -445,12 +470,15 @@ namespace XRFixIt.XR
                 }
             }
 
-            string missionHeader = missionManager != null ? $"{missionManager.GetMissionSummaryForHud()}  |  " : string.Empty;
+            string missionHeader = missionManager != null ? missionManager.GetMissionSummaryForHud() : "Inspeksi laptop";
             string hint = missionManager != null && !string.IsNullOrWhiteSpace(missionManager.CurrentStepHint)
                 ? missionManager.CurrentStepHint
                 : lastFeedbackMessage;
 
-            statusLabel.text = $"{missionHeader}Bongkar: {removedCount}/{total}\n<size=75%>{hint}</size>";
+            string feedback = showInteractionFeedback && hint != lastFeedbackMessage
+                ? $"\n<color=#69DDE5>{lastFeedbackMessage}</color>"
+                : "";
+            missionPanel.Show($"<b>{missionHeader}</b>\n{hint}{feedback}\n<size=75%>Komponen dilepas: {removedCount}/{total}</size>");
         }
 
         private static bool IsPointerBlockedByUi()
@@ -507,7 +535,11 @@ namespace XRFixIt.XR
             }
         }
 
-        private void HandleMissionUpdated(RepairMissionDefinition _) => RefreshHud();
+        private void HandleMissionUpdated(RepairMissionDefinition _)
+        {
+            showInteractionFeedback = false;
+            RefreshHud();
+        }
         private void HandleMissionStepUpdated(string _) => RefreshHud();
     }
 }
