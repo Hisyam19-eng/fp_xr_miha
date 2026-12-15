@@ -27,6 +27,7 @@ namespace XRFixIt.Art
         private bool laptopAtDesk = true;
         private bool clientSpeaking;
         private Camera playerCamera;
+        private Renderer[] laptopRenderers;
 
         private void Awake()
         {
@@ -39,6 +40,7 @@ namespace XRFixIt.Art
             if (manager != null)
             {
                 laptop = manager.transform;
+                laptopRenderers = laptop.GetComponentsInChildren<Renderer>(true);
                 laptopDeskPosition = laptop.position;
                 laptopDeskRotation = laptop.rotation;
                 if (handIK != null) handIK.SetCarryObject(laptop, transform);
@@ -57,6 +59,7 @@ namespace XRFixIt.Art
             if (dialogue != null) { dialogue.OnLineStarted -= LineStarted; dialogue.OnSequenceCompleted -= SequenceCompleted; }
             if (sequence != null) StopCoroutine(sequence);
             if (handIK != null) handIK.SetIdle();
+            SetLaptopVisible(true);
             if (laptop != null && !laptopAtDesk) laptop.SetPositionAndRotation(laptopDeskPosition, laptopDeskRotation);
             busy = false;
         }
@@ -66,9 +69,10 @@ namespace XRFixIt.Art
             switch (phase)
             {
                 case StoryPhase.WakeUp:
-                    CancelSequence(); RestoreDesk(); transform.SetPositionAndRotation(entryPosition, entryRotation); PlayIdle(); break;
+                    CancelSequence(); RestoreDesk(); SetLaptopVisible(false); transform.SetPositionAndRotation(entryPosition, entryRotation); PlayIdle(); break;
                 case StoryPhase.WaitingForDoor:
                     CancelSequence(); transform.SetPositionAndRotation(entryPosition, entryRotation);
+                    SetLaptopVisible(true);
                     if (laptop != null) { PlaceInHands(); laptopAtDesk = false; }
                     PlayKnock(); break;
                 case StoryPhase.ClientComplaint:
@@ -103,6 +107,11 @@ namespace XRFixIt.Art
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(direction), 180f * Time.deltaTime);
         }
         private void StartSequence(IEnumerator action) { CancelSequence(); sequence = StartCoroutine(action); }
+        private void SetLaptopVisible(bool visible)
+        {
+            if (laptopRenderers == null) return;
+            foreach (var item in laptopRenderers) if (item != null) item.forceRenderingOff = !visible;
+        }
         private void CancelSequence() { if (sequence != null) StopCoroutine(sequence); sequence = null; busy = false; }
         private void RestoreDesk()
         {
