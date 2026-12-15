@@ -12,6 +12,7 @@ namespace XRFixIt.XR
 
         private static Sprite roundedSprite;
         private readonly RectTransform root;
+        private readonly Canvas canvas;
         private readonly TextMeshProUGUI label;
         private readonly CanvasGroup speechFade;
         private readonly float maxWidth;
@@ -28,7 +29,8 @@ namespace XRFixIt.XR
             var panel = new GameObject(name, typeof(RectTransform), typeof(Canvas), typeof(Image));
             root = (RectTransform)panel.transform;
             root.SetParent(owner, false);
-            panel.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+            canvas = panel.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
 
             Color background = speechBubble ? new Color32(255, 246, 225, 255) : new Color32(24, 38, 45, 255);
             Image image = panel.GetComponent<Image>();
@@ -128,7 +130,9 @@ namespace XRFixIt.XR
                 scale / Mathf.Max(0.001f, Mathf.Abs(parentScale.z)));
         }
 
-        private static Sprite RoundedSprite
+        public void SetRendering(bool render) => canvas.enabled = render;
+
+        internal static Sprite RoundedSprite
         {
             get
             {
