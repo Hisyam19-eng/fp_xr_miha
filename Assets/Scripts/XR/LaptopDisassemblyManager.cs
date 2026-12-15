@@ -24,6 +24,7 @@ namespace XRFixIt.XR
         [SerializeField] private LaptopTopDownInspectController inspectController;
         [SerializeField] private ScrewdriverTool screwdriver;
         [SerializeField] private Transform removedPartsTray;
+        [SerializeField] private ScrewTrayDish screwTrayDish;
         [SerializeField] private TMP_Text statusLabel;
         [SerializeField] private LaptopDisassemblyPart[] parts;
 
@@ -76,6 +77,7 @@ namespace XRFixIt.XR
 
         private void Start()
         {
+            EnsureScrewTrayDish();
             if (statusLabel != null)
             {
                 playerCamera = FindAnyObjectByType<XROrigin>()?.Camera;
@@ -136,10 +138,10 @@ namespace XRFixIt.XR
             if (inspectController != null && inspectController.IsInspecting)
             {
                 Vector3 topDownHudPos = inspectController.FocusWorldPosition
-                    + deskForward * 0.25f
-                    + deskLeft * 0.10f
+                    + deskForward * 0.20f
+                    + deskLeft * 0.05f
                     + Vector3.up * 0.02f;
-                missionPanel.Place(topDownHudPos, camera, 0.00036f, deskForward);
+                missionPanel.Place(topDownHudPos, camera, 0.00028f, deskForward);
                 return;
             }
 
@@ -193,7 +195,7 @@ namespace XRFixIt.XR
         public bool CanInstall(LaptopDisassemblyPart part, out string reason, bool checkTool = true)
         {
             reason = null;
-            if (part == null || (!part.IsRemoved && !part.IsAttachedToTool)) return false;
+            if (part == null || (!part.IsRemoved && !part.IsAttachedToTool && !part.IsHeldByHand)) return false;
 
             // Upper parts listed as remove prerequisites must stay removed while seating this inner part.
             LaptopDisassemblyPart[] prereqs = part.RemovePrerequisites;
@@ -317,6 +319,61 @@ namespace XRFixIt.XR
                    $"Pesan terakhir: {lastFeedbackMessage}.";
         }
 
+        /// <summary>Starts manually holding a non-screw component in VR so the player can carry and set it on the desk.</summary>
+        public bool TryBeginHoldPart(LaptopDisassemblyPart part, IXRInteractor interactor)
+        {
+            if (!CanUseWorkbench || part == null || part.IsAnimating || part.IsScrew || interactor == null)
+            {
+                return false;
+            }
+
+            if (part.IsInstalled)
+            {
+                if (!CanRemove(part, out string reason))
+                {
+                    SetFeedback(reason);
+                    return false;
+                }
+
+                part.BeginManualHold(interactor);
+                SendHaptic(interactor);
+                SetFeedback($"Memegang {part.DisplayName} — lepaskan di meja untuk menaruh");
+                return true;
+            }
+
+            if (part.IsRemoved)
+            {
+                ReleaseTraySlot(part);
+                part.BeginManualHold(interactor);
+                SendHaptic(interactor);
+                SetFeedback($"Memegang {part.DisplayName} — dekatkan ke laptop untuk memasang");
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>Releases a manually held component: snaps into laptop if near its seat, or settles flat on the desk.</summary>
+        public void TryReleaseHeldPart(LaptopDisassemblyPart part)
+        {
+            if (part == null || !part.IsHeldByHand) return;
+
+            const float reinstallSnapRadius = 0.10f;
+            bool nearHomeSeat = (part.WorldCenter - part.HomeWorldPosition).sqrMagnitude <= reinstallSnapRadius * reinstallSnapRadius;
+            if (nearHomeSeat && CanInstall(part, out _))
+            {
+                ReleaseTraySlot(part);
+                part.AnimateInstall();
+                SetFeedback($"Dipasang: {part.DisplayName}");
+                return;
+            }
+
+            Vector3 dropCenter = ResolveSafeDeskDropCenter(part.WorldCenter, part);
+            Transform deskParent = removedPartsTray != null ? removedPartsTray : transform;
+            part.ReleaseManualHoldToDesk(deskParent, dropCenter, transform.position.y);
+            SetFeedback($"Ditaruh di meja: {part.DisplayName}");
+        }
+
         /// <summary>Attempts to remove or reinstall <paramref name="part"/> and updates HUD/haptics.</summary>
         public bool TryInteract(LaptopDisassemblyPart part, IXRInteractor interactor = null)
         {
@@ -334,12 +391,12 @@ namespace XRFixIt.XR
                 }
 
                 // In VR while holding the screwdriver, unscrewed screws stick magnetically to the screwdriver tip
-                // so the player places them manually onto the desk instead of flying away automatically.
+                // so the player places them manually into the screw tray dish instead of flying away automatically.
                 if (ShouldUseMagneticScrewCarry(part))
                 {
                     if (screwdriver.HasAttachedScrew)
                     {
-                        SetFeedback("Taruh sekrup yang menempel di obeng ke meja dulu");
+                        SetFeedback("Taruh sekrup yang menempel di obeng ke wadah sekrup dulu");
                         return false;
                     }
 
@@ -347,15 +404,25 @@ namespace XRFixIt.XR
                     screwdriver.AttachedScrew = part;
                     attachedScrewPickedFromDesk = false;
                     screwAttachTime = Time.unscaledTime;
+                    if (screwTrayDish != null) screwTrayDish.SetDropHighlight(true);
                     SendHaptic(interactor);
                     screwdriver.SendHapticPulse(hapticAmplitude, hapticDuration);
-                    SetFeedback($"Sekrup menempel di obeng ({part.DisplayName}) — taruh di meja");
+                    SetFeedback($"Sekrup nempel di obeng ({part.DisplayName}) — taruh ke wadah sekrup");
                     return true;
                 }
 
-                int slot = AllocateTraySlot(part);
-                ComputeTraySlotLocalPose(slot, out Vector3 localPos, out Quaternion localRot);
-                part.AnimateRemove(removedPartsTray, localPos, localRot);
+                if (part.IsScrew && screwTrayDish != null)
+                {
+                    Vector3 slotWorld = screwTrayDish.AllocateSlotWorldPosition(part);
+                    part.AnimateRemove(screwTrayDish.transform, slotWorld, screwTrayDish.FloorWorldY);
+                }
+                else
+                {
+                    int slot = AllocateTraySlot(part);
+                    ComputeTraySlotLocalPose(slot, out Vector3 localPos, out _);
+                    Transform parent = removedPartsTray != null ? removedPartsTray : transform;
+                    part.AnimateRemove(parent, parent.TransformPoint(localPos), transform.position.y);
+                }
                 SendHaptic(interactor);
                 SetFeedback($"Dilepas: {part.DisplayName}");
                 return true;
@@ -378,6 +445,7 @@ namespace XRFixIt.XR
                     }
 
                     ReleaseTraySlot(part);
+                    if (screwTrayDish != null) screwTrayDish.ReleaseSlot(part);
                     part.PickUpFromDeskToTool(screwdriver.TipTransform);
                     screwdriver.AttachedScrew = part;
                     attachedScrewPickedFromDesk = true;
@@ -389,6 +457,7 @@ namespace XRFixIt.XR
                 }
 
                 ReleaseTraySlot(part);
+                if (screwTrayDish != null) screwTrayDish.ReleaseSlot(part);
                 part.AnimateInstall();
                 SendHaptic(interactor);
                 SetFeedback($"Dipasang: {part.DisplayName}");
@@ -454,6 +523,11 @@ namespace XRFixIt.XR
             if (carried == null) return;
             if (carried.IsAnimating || Time.unscaledTime - screwAttachTime < 0.35f) return;
 
+            if (screwTrayDish != null)
+            {
+                screwTrayDish.SetDropHighlight(!attachedScrewPickedFromDesk);
+            }
+
             // Reinstall when approaching the screw's home hole on the laptop.
             if (attachedScrewPickedFromDesk && CanInstall(carried))
             {
@@ -462,6 +536,7 @@ namespace XRFixIt.XR
                 {
                     screwdriver.AttachedScrew = null;
                     attachedScrewPickedFromDesk = false;
+                    if (screwTrayDish != null) screwTrayDish.SetDropHighlight(false);
                     carried.AnimateInstall();
                     screwdriver.SendHapticPulse(hapticAmplitude, hapticDuration);
                     SetFeedback($"Dipasang: {carried.DisplayName}");
@@ -470,24 +545,72 @@ namespace XRFixIt.XR
                 }
             }
 
-            // Place manually onto the desk outside the laptop footprint (or near the side tray).
+            // Drop neatly into the magnetic screw tray dish when hovering over or near it.
+            if (screwTrayDish != null && screwTrayDish.IsPointOverTray(tipPos))
+            {
+                Vector3 slotWorld = screwTrayDish.AllocateSlotWorldPosition(carried);
+                screwdriver.AttachedScrew = null;
+                attachedScrewPickedFromDesk = false;
+                screwTrayDish.SetDropHighlight(false);
+                carried.PlaceOnDeskAt(screwTrayDish.transform, slotWorld, screwTrayDish.FloorWorldY);
+                screwdriver.SendHapticPulse(hapticAmplitude * 0.8f, hapticDuration);
+                SetFeedback($"Ditaruh di wadah sekrup: {carried.DisplayName}");
+                lastScrewTouchTime = Time.unscaledTime;
+                return;
+            }
+
+            // Fallback: place manually onto the open desk outside the laptop footprint.
             float deskSurfaceY = transform.position.y;
             Vector3 localTip = transform.InverseTransformPoint(tipPos);
-            bool outsideLaptop = Mathf.Abs(localTip.x) > 0.20f || Mathf.Abs(localTip.z) > 0.16f;
-            bool nearDeskSurface = tipPos.y <= deskSurfaceY + 0.065f && tipPos.y >= deskSurfaceY - 0.10f;
-            bool nearTray = removedPartsTray != null && (tipPos - removedPartsTray.position).sqrMagnitude <= 0.18f * 0.18f;
+            bool outsideLaptop = Mathf.Abs(localTip.x) > 0.21f || Mathf.Abs(localTip.z) > 0.16f;
+            bool nearDeskSurface = tipPos.y <= deskSurfaceY + 0.055f && tipPos.y >= deskSurfaceY - 0.08f;
 
-            if ((outsideLaptop && nearDeskSurface) || (outsideLaptop && screwdriver.IsSpinning) || (nearTray && nearDeskSurface))
+            if (outsideLaptop && nearDeskSurface)
             {
-                Vector3 dropPos = new Vector3(tipPos.x, deskSurfaceY + 0.004f, tipPos.z);
                 Transform deskParent = removedPartsTray != null ? removedPartsTray : transform;
                 screwdriver.AttachedScrew = null;
                 attachedScrewPickedFromDesk = false;
-                carried.PlaceOnDeskAt(deskParent, dropPos, transform.rotation);
+                if (screwTrayDish != null) screwTrayDish.SetDropHighlight(false);
+                carried.PlaceOnDeskAt(deskParent, new Vector3(tipPos.x, deskSurfaceY, tipPos.z), deskSurfaceY);
                 screwdriver.SendHapticPulse(hapticAmplitude * 0.8f, hapticDuration);
                 SetFeedback($"Ditaruh di meja: {carried.DisplayName}");
                 lastScrewTouchTime = Time.unscaledTime;
             }
+        }
+
+        private void EnsureScrewTrayDish()
+        {
+            if (screwTrayDish != null) return;
+            screwTrayDish = GetComponentInChildren<ScrewTrayDish>(true);
+            if (screwTrayDish != null) return;
+
+            GameObject dishGo = new GameObject("Wadah_Sekrup");
+            dishGo.transform.SetParent(transform, false);
+            // Place on the upper-left side of the laptop, flush with the desk surface.
+            dishGo.transform.localPosition = new Vector3(0.29f, 0f, -0.05f);
+            dishGo.transform.localRotation = Quaternion.identity;
+            screwTrayDish = dishGo.AddComponent<ScrewTrayDish>();
+            screwTrayDish.BuildVisualsIfNeeded();
+        }
+
+        private Vector3 ResolveSafeDeskDropCenter(Vector3 currentWorldCenter, LaptopDisassemblyPart part)
+        {
+            Vector3 local = transform.InverseTransformPoint(currentWorldCenter);
+            bool overLaptop = Mathf.Abs(local.x) < 0.22f && Mathf.Abs(local.z) < 0.16f;
+            if (overLaptop)
+            {
+                // Nudge onto the open left desk beside the laptop so dropped components never stack onto the open motherboard.
+                int slot = AllocateTraySlot(part);
+                ComputeTraySlotLocalPose(slot, out Vector3 slotLocal, out _);
+                Transform tray = removedPartsTray != null ? removedPartsTray : transform;
+                return tray.TransformPoint(slotLocal);
+            }
+
+            // Clamp within reasonable desk reach around the laptop so parts never drop off the edge of the table.
+            local.x = Mathf.Clamp(local.x, -0.55f, 0.72f);
+            local.z = Mathf.Clamp(local.z, -0.22f, 0.22f);
+            local.y = 0f;
+            return transform.TransformPoint(local);
         }
 
         private void HandleDesktopPartClick()
