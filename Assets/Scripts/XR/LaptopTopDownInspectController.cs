@@ -44,10 +44,12 @@ namespace XRFixIt.XR
         [SerializeField] private float desktopInspectHeight = 0.48f;
         [Tooltip("Small horizontal offset back toward the user on Desktop so LookRotation stays well-defined.")]
         [SerializeField] private float desktopBackOffset = 0.02f;
-        [Tooltip("Eye height above the laptop surface in VR (headset stays upright; user looks down naturally).")]
-        [SerializeField] private float vrInspectHeight = 0.44f;
-        [Tooltip("Slight horizontal offset back toward the seat in VR for ergonomic hand reach.")]
-        [SerializeField] private float vrBackOffset = 0.05f;
+        [Tooltip("Eye height above the laptop surface in VR (headset looks straight ahead to view laptop top-down).")]
+        [SerializeField] private float vrInspectHeight = 0.50f;
+        [Tooltip("Slight horizontal offset back toward the seat in VR.")]
+        [SerializeField] private float vrBackOffset = 0.03f;
+        [Tooltip("Tilt XR Origin forward in VR so the user views the laptop from above without looking down.")]
+        [SerializeField] private bool tiltXrOriginForErgonomicView = true;
         [SerializeField] private float transitionDuration = 0.45f;
 
         [Header("VR Tether")]
@@ -224,7 +226,7 @@ namespace XRFixIt.XR
             if (activeSessionUsedXr)
             {
                 activeInspectEyePosition = FocusWorldPosition + Vector3.up * vrInspectHeight - activeInspectForward * vrBackOffset;
-                transition = StartCoroutine(EnterVrRoutine(activeInspectEyePosition, YawOf(activeInspectForward)));
+                transition = StartCoroutine(EnterVrRoutine(activeInspectEyePosition, activeInspectForward));
             }
             else
             {
@@ -321,24 +323,51 @@ namespace XRFixIt.XR
             ReleaseImmediate(restoreDesktopPose: true);
         }
 
-        private IEnumerator EnterVrRoutine(Vector3 targetEyePos, float targetYaw)
+        private IEnumerator EnterVrRoutine(Vector3 targetEyePos, Vector3 deskForward)
         {
             State = TopDownInspectState.Entering;
             Transform cam = xrOrigin.Camera.transform;
             Vector3 startPos = cam.position;
+            Quaternion startOriginRot = xrOrigin.transform.rotation;
             float startYaw = YawOf(cam.forward);
+            float targetYaw = YawOf(deskForward);
+
+            Quaternion targetOriginRot = startOriginRot;
+            if (tiltXrOriginForErgonomicView)
+            {
+                Vector3 lookDir = (FocusWorldPosition - targetEyePos).normalized;
+                Quaternion desiredNeutralCamRot = Quaternion.LookRotation(lookDir, deskForward);
+                Quaternion localYawRot = ComputeCurrentLocalYaw(xrOrigin.transform, cam);
+                targetOriginRot = desiredNeutralCamRot * Quaternion.Inverse(localYawRot);
+            }
 
             float duration = Mathf.Max(0.05f, transitionDuration);
             for (float elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime)
             {
                 float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / duration));
-                ApplyVrPose(
-                    Vector3.Lerp(startPos, targetEyePos, t),
-                    Mathf.LerpAngle(startYaw, targetYaw, t));
+                Vector3 eyePos = Vector3.Lerp(startPos, targetEyePos, t);
+                if (tiltXrOriginForErgonomicView)
+                {
+                    xrOrigin.transform.rotation = Quaternion.Slerp(startOriginRot, targetOriginRot, t);
+                    xrOrigin.MoveCameraToWorldLocation(eyePos);
+                }
+                else
+                {
+                    ApplyVrPose(eyePos, Mathf.LerpAngle(startYaw, targetYaw, t));
+                }
                 yield return null;
             }
 
-            ApplyVrPose(targetEyePos, targetYaw);
+            if (tiltXrOriginForErgonomicView)
+            {
+                xrOrigin.transform.rotation = targetOriginRot;
+                xrOrigin.MoveCameraToWorldLocation(targetEyePos);
+            }
+            else
+            {
+                ApplyVrPose(targetEyePos, targetYaw);
+            }
+
             Physics.SyncTransforms();
             State = TopDownInspectState.Inspecting;
             transition = null;
@@ -350,15 +379,26 @@ namespace XRFixIt.XR
             State = TopDownInspectState.Exiting;
             Transform cam = xrOrigin.Camera.transform;
             Vector3 startPos = cam.position;
+            Quaternion startOriginRot = xrOrigin.transform.rotation;
             float startYaw = YawOf(cam.forward);
+
+            Quaternion localYawRot = ComputeCurrentLocalYaw(xrOrigin.transform, cam);
+            Quaternion targetUprightOriginRot = Quaternion.Euler(0f, returnYaw, 0f) * Quaternion.Inverse(localYawRot);
 
             float duration = Mathf.Max(0.05f, transitionDuration);
             for (float elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime)
             {
                 float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / duration));
-                ApplyVrPose(
-                    Vector3.Lerp(startPos, returnEyePos, t),
-                    Mathf.LerpAngle(startYaw, returnYaw, t));
+                Vector3 eyePos = Vector3.Lerp(startPos, returnEyePos, t);
+                if (tiltXrOriginForErgonomicView)
+                {
+                    xrOrigin.transform.rotation = Quaternion.Slerp(startOriginRot, targetUprightOriginRot, t);
+                    xrOrigin.MoveCameraToWorldLocation(eyePos);
+                }
+                else
+                {
+                    ApplyVrPose(eyePos, Mathf.LerpAngle(startYaw, returnYaw, t));
+                }
                 yield return null;
             }
 
@@ -381,6 +421,13 @@ namespace XRFixIt.XR
                     xrOrigin.Camera.transform.localPosition = savedCamLocalPosition;
                     xrOrigin.Camera.transform.localRotation = savedCamLocalRotation;
                 }
+                Physics.SyncTransforms();
+            }
+            else if (wasActive && activeSessionUsedXr && xrOrigin != null && xrOrigin.Camera != null)
+            {
+                // Always guarantee XR Origin returns strictly upright when leaving tilted inspect.
+                ResolveVrReturnPose(out Vector3 returnPos, out float returnYaw);
+                ApplyVrPose(returnPos, returnYaw);
                 Physics.SyncTransforms();
             }
 
@@ -539,6 +586,17 @@ namespace XRFixIt.XR
                 StopCoroutine(transition);
                 transition = null;
             }
+        }
+
+        private static Quaternion ComputeCurrentLocalYaw(Transform origin, Transform cameraTransform)
+        {
+            Quaternion localCamRot = Quaternion.Inverse(origin.rotation) * cameraTransform.rotation;
+            Vector3 localFwd = localCamRot * Vector3.forward;
+            Vector3 localFlat = new Vector3(localFwd.x, 0f, localFwd.z);
+            float localYawDeg = localFlat.sqrMagnitude > 1e-4f
+                ? Mathf.Atan2(localFlat.x, localFlat.z) * Mathf.Rad2Deg
+                : 0f;
+            return Quaternion.Euler(0f, localYawDeg, 0f);
         }
 
         private static float YawOf(Vector3 forward)

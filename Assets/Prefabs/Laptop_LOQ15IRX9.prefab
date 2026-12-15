@@ -4661,8 +4661,9 @@ MonoBehaviour:
   focusLocalOffset: {x: 0, y: 0.015, z: 0}
   desktopInspectHeight: 0.48
   desktopBackOffset: 0.02
-  vrInspectHeight: 0.44
-  vrBackOffset: 0.05
+  vrInspectHeight: 0.5
+  vrBackOffset: 0.03
+  tiltXrOriginForErgonomicView: 1
   transitionDuration: 0.45
   vrLeanRadius: 0.35
   vrLeanHeight: 0.25
