@@ -83,6 +83,7 @@ namespace XRFixIt.Story
         private void LateUpdate()
         {
             if (subtitlePanel == null) return;
+            subtitlePanel.SetRendering(!PauseMenu.IsOpen);
             Camera camera = playerCamera != null ? playerCamera : Camera.main;
             if (camera == null) return;
 

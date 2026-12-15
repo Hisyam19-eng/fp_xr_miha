@@ -215,7 +215,7 @@ namespace XRFixIt.AI
             if (CanUseAssistant && string.IsNullOrEmpty(subtitleText)) SetSubtitle(BuildIdleHint());
         }
 
-        private bool CanUseAssistant => story == null || story.CanUseWorkbench;
+        private bool CanUseAssistant => !PauseMenu.IsOpen && (story == null || story.CanUseWorkbench);
 
         public void SetVoiceVolume(float volume)
         {

@@ -135,6 +135,7 @@ namespace XRFixIt.XR
 
         private void Update()
         {
+            if (PauseMenu.IsOpen) return;
             if (CheckXrControllerToggle())
             {
                 ToggleSeat();
@@ -160,7 +161,7 @@ namespace XRFixIt.XR
         /// <summary>Toggles between seated and standing, ignoring requests during an animation or cooldown.</summary>
         public void ToggleSeat()
         {
-            if (IsTransitioning || Time.unscaledTime - lastToggleTime < toggleCooldown)
+            if (PauseMenu.IsOpen || IsTransitioning || Time.unscaledTime - lastToggleTime < toggleCooldown)
             {
                 return;
             }

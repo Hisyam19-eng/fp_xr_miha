@@ -185,6 +185,8 @@ namespace XRFixIt.Story
 
         private void Update()
         {
+            if (PauseMenu.IsOpen) return;
+
             if (CurrentPhase == StoryPhase.WaitingForDoor && !doorOpened && IsDesktopDoorSelected())
             {
                 NotifyDoorOpened();
@@ -221,7 +223,7 @@ namespace XRFixIt.Story
         /// <summary>Called by the door interactable/trigger when the player opens or answers the door.</summary>
         public void NotifyDoorOpened()
         {
-            if (doorOpened || CurrentPhase != StoryPhase.WaitingForDoor) return;
+            if (PauseMenu.IsOpen || doorOpened || CurrentPhase != StoryPhase.WaitingForDoor) return;
             doorOpened = true;
             StopDoorKnocking();
             dialogueManager?.SetPrompt(null);
@@ -263,7 +265,7 @@ namespace XRFixIt.Story
         /// <summary>Called when the player sits at the repair desk (automatically via ChairSeatController or manually via trigger).</summary>
         public void NotifyPlayerAtDesk()
         {
-            if (deskReadyTriggered || CurrentPhase != StoryPhase.WaitingAtDesk) return;
+            if (PauseMenu.IsOpen || deskReadyTriggered || CurrentPhase != StoryPhase.WaitingAtDesk) return;
             deskReadyTriggered = true;
 
             dialogueManager?.SetPrompt(null);

@@ -114,7 +114,7 @@ namespace XRFixIt.XR
             }
         }
 
-        private bool CanUseWorkbench => story == null || story.CanUseWorkbench;
+        private bool CanUseWorkbench => !PauseMenu.IsOpen && (story == null || story.CanUseWorkbench);
 
         private void LateUpdate()
         {

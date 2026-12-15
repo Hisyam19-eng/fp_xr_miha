@@ -94,6 +94,8 @@ namespace XRFixIt.XR
 
         private void Update()
         {
+            if (PauseMenu.IsOpen) return;
+
             if (IsXRDisplayActive())
             {
                 EnsureXRTrackingActive();
