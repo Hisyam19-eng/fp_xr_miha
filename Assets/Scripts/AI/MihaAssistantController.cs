@@ -492,7 +492,7 @@ namespace XRFixIt.AI
         private void EnsureSubtitleLabel()
         {
             if (subtitleLabel != null) return;
-            speechBubble = new WorldTextPanel(transform, "Miha Speech Bubble", 480f, true);
+            speechBubble = new WorldTextPanel(transform, "Miha Speech Bubble", 390f, true);
         }
 
         private void SetSubtitle(string text)

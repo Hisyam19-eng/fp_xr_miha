@@ -6,11 +6,21 @@ namespace XRFixIt.XR
 {
     internal sealed class WorldTextPanel
     {
+        private const float SpeechPaddingX = 20f;
+        private const float SpeechPaddingY = 10f;
+        private const float SpeechFadeSeconds = 0.12f;
+
         private static Sprite roundedSprite;
         private readonly RectTransform root;
         private readonly TextMeshProUGUI label;
+        private readonly CanvasGroup speechFade;
         private readonly float maxWidth;
         private readonly float maxHeight;
+        private float speechStartedAt;
+        private float typingSeconds;
+        private int speechCharacters;
+        private bool revealingSpeech;
+
         public WorldTextPanel(Transform owner, string name, float width, bool speechBubble, float maxHeight = 152f)
         {
             maxWidth = width;
@@ -29,11 +39,12 @@ namespace XRFixIt.XR
 
             if (speechBubble)
             {
+                speechFade = panel.AddComponent<CanvasGroup>();
                 var tail = new GameObject("Tail", typeof(RectTransform), typeof(Image));
                 var tailRect = (RectTransform)tail.transform;
                 tailRect.SetParent(root, false);
                 tailRect.anchorMin = tailRect.anchorMax = new Vector2(0.5f, 0f);
-                tailRect.sizeDelta = new Vector2(19f, 19f);
+                tailRect.sizeDelta = new Vector2(14f, 14f);
                 tailRect.localRotation = Quaternion.Euler(0f, 0f, 45f);
                 Image tailImage = tail.GetComponent<Image>();
                 tailImage.color = background;
@@ -44,7 +55,7 @@ namespace XRFixIt.XR
             label.transform.SetParent(root, false);
             label.rectTransform.anchorMin = Vector2.zero;
             label.rectTransform.anchorMax = Vector2.one;
-            Vector2 padding = new Vector2(25f, 14f);
+            Vector2 padding = speechBubble ? new Vector2(SpeechPaddingX, SpeechPaddingY) : new Vector2(25f, 14f);
             label.rectTransform.offsetMin = padding;
             label.rectTransform.offsetMax = -padding;
             label.fontSize = speechBubble ? 29f : 25f;
@@ -60,6 +71,7 @@ namespace XRFixIt.XR
             if (string.IsNullOrWhiteSpace(text))
             {
                 root.gameObject.SetActive(false);
+                revealingSpeech = false;
                 return;
             }
 
@@ -67,13 +79,45 @@ namespace XRFixIt.XR
             root.gameObject.SetActive(true);
             label.text = text;
 
-            float height = label.GetPreferredValues(text, maxWidth - 50f, 0f).y + 28f;
-            root.sizeDelta = new Vector2(maxWidth, Mathf.Clamp(height, 63f, maxHeight));
+            if (speechFade == null)
+            {
+                float hudHeight = label.GetPreferredValues(text, maxWidth - 50f, 0f).y + 28f;
+                root.sizeDelta = new Vector2(maxWidth, Mathf.Clamp(hudHeight, 63f, maxHeight));
+                return;
+            }
+
+            float naturalWidth = label.GetPreferredValues(text, float.PositiveInfinity, 0f).x;
+            float bubbleWidth = Mathf.Clamp(Mathf.Ceil(naturalWidth) + 2f * SpeechPaddingX, 130f, maxWidth);
+            float bubbleHeight = label.GetPreferredValues(text, bubbleWidth - 2f * SpeechPaddingX, 0f).y
+                + 2f * SpeechPaddingY;
+            root.sizeDelta = new Vector2(bubbleWidth, Mathf.Clamp(bubbleHeight, 48f, maxHeight));
+
+            // Lay out the full sentence once so line breaks stay put while letters appear.
+            label.maxVisibleCharacters = int.MaxValue;
+            label.ForceMeshUpdate();
+            speechCharacters = label.textInfo.characterCount;
+            typingSeconds = Mathf.Clamp(speechCharacters / 45f, 0.18f, 1.4f);
+            speechStartedAt = Time.unscaledTime;
+            speechFade.alpha = 0f;
+            label.maxVisibleCharacters = 0;
+            revealingSpeech = true;
         }
 
         public void Place(Vector3 position, Camera camera, float scale)
         {
             if (!root.gameObject.activeSelf) return;
+            if (revealingSpeech)
+            {
+                float elapsed = Time.unscaledTime - speechStartedAt;
+                speechFade.alpha = Mathf.Clamp01(elapsed / SpeechFadeSeconds);
+                label.maxVisibleCharacters = Mathf.FloorToInt(speechCharacters * Mathf.Clamp01(elapsed / typingSeconds));
+                if (elapsed >= typingSeconds)
+                {
+                    label.maxVisibleCharacters = int.MaxValue;
+                    revealingSpeech = false;
+                }
+            }
+
             Vector3 away = camera != null ? position - camera.transform.position : Vector3.forward;
             if (away.sqrMagnitude < 0.001f) away = Vector3.forward;
             root.SetPositionAndRotation(position, Quaternion.LookRotation(away, Vector3.up));
