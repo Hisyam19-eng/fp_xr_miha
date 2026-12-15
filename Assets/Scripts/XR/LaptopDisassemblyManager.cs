@@ -77,7 +77,7 @@ namespace XRFixIt.XR
             if (statusLabel != null)
             {
                 playerCamera = FindAnyObjectByType<XROrigin>()?.Camera;
-                missionPanel = new WorldTextPanel(transform, "Mission HUD", 465f, false);
+                missionPanel = new WorldTextPanel(transform, "Mission HUD", 480f, false, 225f);
                 statusLabel.enabled = false;
             }
             workbenchAvailable = CanUseWorkbench;
@@ -124,21 +124,29 @@ namespace XRFixIt.XR
         {
             if (missionPanel == null || !workbenchAvailable) return;
             Camera camera = playerCamera != null ? playerCamera : Camera.main;
+
+            Vector3 deskForward = inspectController != null && inspectController.InspectForward.sqrMagnitude > 0.001f
+                ? inspectController.InspectForward
+                : Vector3.ProjectOnPlane(-transform.forward, Vector3.up).normalized;
+            if (deskForward.sqrMagnitude < 0.001f) deskForward = Vector3.left;
+            Vector3 deskLeft = Vector3.Cross(deskForward, Vector3.up).normalized;
+
             if (inspectController != null && inspectController.IsInspecting)
             {
-                Vector3 topDownHudPos = inspectController.FocusWorldPosition + inspectController.InspectForward * 0.20f + Vector3.up * 0.03f;
-                missionPanel.Place(topDownHudPos, camera, 0.00040f, inspectController.InspectForward);
+                Vector3 topDownHudPos = inspectController.FocusWorldPosition
+                    + deskForward * 0.25f
+                    + deskLeft * 0.10f
+                    + Vector3.up * 0.02f;
+                missionPanel.Place(topDownHudPos, camera, 0.00036f, deskForward);
                 return;
             }
 
-            if (!missionPanelPlaced && camera != null)
-            {
-                Vector3 left = Vector3.ProjectOnPlane(-camera.transform.right, Vector3.up).normalized;
-                missionPanelOffset = left * 0.17f + Vector3.up * 0.22f;
-                missionPanelPlaced = true;
-            }
-            if (!missionPanelPlaced) return;
-            missionPanel.Place(statusLabel.transform.position + missionPanelOffset, camera, 0.00058f);
+            // Place in the open upper-left space behind the desk, well clear of the laptop, tray, and tools.
+            Vector3 wallHudPos = transform.position
+                + deskForward * 0.24f
+                + deskLeft * 0.56f
+                + Vector3.up * 0.36f;
+            missionPanel.Place(wallHudPos, camera, 0.00048f);
         }
 
         // ---------------------------------------------------------------- public validation & actions
