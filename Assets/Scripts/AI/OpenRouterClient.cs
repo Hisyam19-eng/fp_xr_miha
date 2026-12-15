@@ -34,12 +34,19 @@ namespace XRFixIt.AI
         private const int DefaultTimeoutSeconds = 25;
 
         [Serializable]
+        private class ReasoningConfig
+        {
+            public int max_tokens = 0;
+        }
+
+        [Serializable]
         private class ChatRequest
         {
             public string model;
             public List<OpenRouterChatMessage> messages;
             public float temperature = 0.3f;
-            public int max_tokens = 240;
+            public int max_tokens = 512;
+            public ReasoningConfig reasoning = new ReasoningConfig();
         }
 
         [Serializable]
@@ -93,7 +100,8 @@ namespace XRFixIt.AI
             sb.Append('{');
             sb.Append("\"model\":\"").Append(EscapeJson(config.EffectiveSttModel)).Append("\",");
             sb.Append("\"temperature\":0.0,");
-            sb.Append("\"max_tokens\":160,");
+            sb.Append("\"max_tokens\":512,");
+            sb.Append("\"reasoning\":{\"max_tokens\":0},");
             sb.Append("\"messages\":[");
             sb.Append("{\"role\":\"user\",\"content\":[");
             sb.Append("{\"type\":\"text\",\"text\":\"").Append(EscapeJson(sttInstruction)).Append("\"},");
@@ -124,7 +132,7 @@ namespace XRFixIt.AI
             Action<string> onSuccess,
             Action<string> onError,
             float temperature = 0.3f,
-            int maxTokens = 240)
+            int maxTokens = 512)
         {
             if (config == null || !config.CanMakeRequests)
             {

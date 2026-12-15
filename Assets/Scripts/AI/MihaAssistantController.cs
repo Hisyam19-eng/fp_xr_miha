@@ -51,7 +51,7 @@ namespace XRFixIt.AI
         [SerializeField] private int micSampleRate = 16000;
         [SerializeField] private int maxRecordSeconds = 15;
         [SerializeField] private float minRecordSeconds = 0.25f;
-        [SerializeField] private float minVoiceRmsThreshold = 0.005f;
+        [SerializeField] private float minVoiceRmsThreshold = 0.0005f;
         [SerializeField] private float vrMicHapticAmplitude = 0.25f;
         [SerializeField] private float vrMicHapticDuration = 0.06f;
 
@@ -60,12 +60,12 @@ namespace XRFixIt.AI
         [SerializeField] private float lookTurnSpeed = 4f;
         [SerializeField] private bool followUserCamera = true;
         [SerializeField] private float followForwardDistance = 0.88f;
-        [SerializeField] private float followSideOffset = 0.44f;
+        [SerializeField] private float followSideOffset = 0.24f;
         [SerializeField] private float followHeightOffset = -0.02f;
         [SerializeField] private float followSmoothTime = 0.42f;
         [SerializeField] private float followDeadzone = 0.22f;
-        [SerializeField] private float laptopClearanceRadius = 0.38f;
-        [SerializeField] private Vector3 subtitleOffsetMeters = new Vector3(0.045f, 0.145f, 0f);
+        [SerializeField] private float laptopClearanceRadius = 0.28f;
+        [SerializeField] private Vector3 subtitleOffsetMeters = new Vector3(0f, 0.145f, 0f);
         [SerializeField] private int maxHistoryTurns = 6;
         [SerializeField] private float minAnswerDisplaySeconds = 5f;
         [SerializeField] private float maxAnswerDisplaySeconds = 12f;
@@ -274,7 +274,7 @@ namespace XRFixIt.AI
                 Vector3 deskRight = Vector3.Cross(Vector3.up, deskForward).normalized;
                 Vector3 reference = inspectController.FocusWorldPosition + Vector3.up * 0.16f;
                 Vector3 parked = inspectController.FocusWorldPosition
-                    + deskRight * 0.34f
+                    + deskRight * 0.25f
                     + deskForward * 0.02f
                     + Vector3.up * 0.15f;
                 parked = ResolveRoomClearance(parked, reference);
@@ -622,7 +622,7 @@ namespace XRFixIt.AI
             nextRecordingUiRefresh = 0f;
             State = MihaAssistantState.Listening;
             SendXrMicHaptic(vrMicHapticAmplitude, vrMicHapticDuration);
-            SetSubtitle(BuildRecordingPrompt(0f, 0f));
+            SetSubtitle(BuildRecordingPrompt(0f, 0f), immediate: true);
         }
 
         private void UpdateActiveRecordingStatus()
@@ -641,7 +641,7 @@ namespace XRFixIt.AI
             {
                 nextRecordingUiRefresh = Time.unscaledTime + 0.12f;
                 float level = SampleLiveMicLevel();
-                SetSubtitle(BuildRecordingPrompt(elapsed, level));
+                SetSubtitle(BuildRecordingPrompt(elapsed, level), immediate: true);
             }
         }
 
@@ -679,9 +679,9 @@ namespace XRFixIt.AI
             string device = activeMicDevice;
             int samplePos = !string.IsNullOrEmpty(device) ? Microphone.GetPosition(device) : 0;
             float duration = Time.unscaledTime - recordStartTime;
-            if (samplePos <= 0 && recordingClip != null && duration >= recordingClip.length)
+            if (samplePos <= 0 && recordingClip != null && duration >= minRecordSeconds)
             {
-                samplePos = recordingClip.samples;
+                samplePos = Mathf.Clamp(Mathf.RoundToInt(duration * recordingClip.frequency), 1, recordingClip.samples);
             }
 
             if (!string.IsNullOrEmpty(device))
@@ -755,9 +755,7 @@ namespace XRFixIt.AI
             if (!string.IsNullOrEmpty(sttError))
             {
                 Debug.LogWarning($"[MihaAssistant] {sttError}");
-                State = MihaAssistantState.Idle;
-                ShowMissionGuidance();
-                activeTurnRoutine = null;
+                yield return ShowTemporaryMessageRoutine($"Miha: Gagal memproses suara ({sttError}).", 4.5f);
                 yield break;
             }
 
@@ -788,10 +786,9 @@ namespace XRFixIt.AI
 
             if (!string.IsNullOrEmpty(llmError) || string.IsNullOrWhiteSpace(assistantReply))
             {
-                Debug.LogWarning($"[MihaAssistant] {llmError ?? "Respons kosong dari OpenRouter"}");
-                State = MihaAssistantState.Idle;
-                ShowMissionGuidance();
-                activeTurnRoutine = null;
+                string errText = llmError ?? "Respons kosong dari OpenRouter";
+                Debug.LogWarning($"[MihaAssistant] {errText}");
+                yield return ShowTemporaryMessageRoutine($"Miha: Gagal menjawab ({errText}).", 4.5f);
                 yield break;
             }
 
@@ -953,10 +950,10 @@ namespace XRFixIt.AI
             speechBubble = new WorldTextPanel(transform, "Miha Speech Bubble", 440f, true, 280f);
         }
 
-        private void SetSubtitle(string text)
+        private void SetSubtitle(string text, bool immediate = false)
         {
             subtitleText = text;
-            speechBubble?.Show(text);
+            speechBubble?.Show(text, immediate);
             if (subtitleLabel != null)
             {
                 subtitleLabel.text = text;

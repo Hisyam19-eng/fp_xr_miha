@@ -68,7 +68,7 @@ namespace XRFixIt.XR
             label.raycastTarget = false;
         }
 
-        public void Show(string text)
+        public void Show(string text, bool immediate = false)
         {
             if (string.IsNullOrWhiteSpace(text))
             {
@@ -77,7 +77,7 @@ namespace XRFixIt.XR
                 return;
             }
 
-            if (root.gameObject.activeSelf && label.text == text) return;
+            if (root.gameObject.activeSelf && label.text == text && (!immediate || !revealingSpeech)) return;
             root.gameObject.SetActive(true);
             label.text = text;
 
@@ -97,6 +97,13 @@ namespace XRFixIt.XR
             // Lay out the full sentence once so line breaks stay put while letters appear.
             label.maxVisibleCharacters = int.MaxValue;
             label.ForceMeshUpdate();
+            if (immediate)
+            {
+                speechFade.alpha = 1f;
+                revealingSpeech = false;
+                return;
+            }
+
             speechCharacters = label.textInfo.characterCount;
             typingSeconds = Mathf.Clamp(speechCharacters / 45f, 0.18f, 1.4f);
             speechStartedAt = Time.unscaledTime;
