@@ -93,6 +93,7 @@ namespace XRFixIt.AI
         private WorldTextPanel speechBubble;
         private RectTransform targetMarker;
         private LaptopDisassemblyPart guidanceTarget;
+        private bool guideToHomePosition;
         private Vector3? customGuidanceWorldPos;
         private Vector3 homePosition;
         private Vector3 followAnchorPosition;
@@ -154,6 +155,8 @@ namespace XRFixIt.AI
             {
                 disassemblyManager.OnPartRemoved += QueueGuidance;
                 disassemblyManager.OnPartInstalled += QueueGuidance;
+                disassemblyManager.OnCarriedScrewChanged += QueueGuidance;
+                disassemblyManager.OnHeldPartChanged += QueueGuidance;
             }
             CabinetDoorController.OnAnyDoorStateChanged += QueueCabinetDoorGuidance;
             SparePartItem.OnAnyItemStateChanged += QueueSparePartGuidance;
@@ -171,6 +174,8 @@ namespace XRFixIt.AI
             {
                 disassemblyManager.OnPartRemoved -= QueueGuidance;
                 disassemblyManager.OnPartInstalled -= QueueGuidance;
+                disassemblyManager.OnCarriedScrewChanged -= QueueGuidance;
+                disassemblyManager.OnHeldPartChanged -= QueueGuidance;
             }
             CabinetDoorController.OnAnyDoorStateChanged -= QueueCabinetDoorGuidance;
             SparePartItem.OnAnyItemStateChanged -= QueueSparePartGuidance;
@@ -255,7 +260,9 @@ namespace XRFixIt.AI
 
             if (hasMarkerTarget && targetMarker != null && camera != null)
             {
-                Vector3 baseCenter = guidanceTarget != null ? guidanceTarget.WorldCenter : customGuidanceWorldPos.Value;
+                Vector3 baseCenter = guidanceTarget != null
+                    ? (guideToHomePosition ? guidanceTarget.HomeWorldPosition : guidanceTarget.WorldCenter)
+                    : customGuidanceWorldPos.Value;
                 Vector3 center = baseCenter + Vector3.up * 0.028f;
                 Vector3 view = center - camera.transform.position;
                 if (view.sqrMagnitude > 0.001f)
@@ -854,7 +861,7 @@ namespace XRFixIt.AI
                 "Pintu masuk klien berada di sisi ruangan untuk menerima klien saat ada ketukan pintu. " +
                 $"Kontrol saat ini ({(DesktopFallbackLocomotion.IsXRDisplayActive() ? "Mode VR" : "Mode Non-VR Desktop")}): " +
                 (DesktopFallbackLocomotion.IsXRDisplayActive()
-                    ? "Gunakan Trigger/Grip untuk interaksi, X di controller kiri untuk duduk/berdiri di kursi, Y di controller kiri untuk bicara ke Miha."
+                    ? "Gunakan Grip untuk memegang obeng atau komponen, arahkan pointer obeng ke sekrup lalu klik Trigger untuk melepas/mengambil/memasang sekrup, X di controller kiri untuk duduk/berdiri di kursi, Y di controller kiri untuk bicara/petunjuk Miha."
                     : $"Klik kiri untuk interaksi/bongkar pasang, F untuk duduk/berdiri di kursi, K atau klik pintu untuk buka pintu, {desktopPushToTalkKey} untuk bicara ke Miha.");
 
             string fullSystem =
@@ -1042,7 +1049,47 @@ namespace XRFixIt.AI
                 return;
             }
 
+            // Priority 1: If a screw is currently held on the screwdriver tip, guide directly to its home hole on the laptop.
+            if (disassemblyManager != null && disassemblyManager.CarriedScrew != null)
+            {
+                LaptopDisassemblyPart carriedScrew = disassemblyManager.CarriedScrew;
+                guidanceTarget = carriedScrew;
+                guideToHomePosition = true;
+                customGuidanceWorldPos = null;
+                guidanceUntil = Time.unscaledTime + 8f;
+
+                EnsureTargetMarker();
+                targetMarker.gameObject.SetActive(true);
+                if (disassemblyManager.CanInstall(carriedScrew, out string blockedReason, checkTool: false))
+                {
+                    SetSubtitle($"Arahkan ke lubang {carriedScrew.DisplayName} (tanda cyan) lalu klik Trigger untuk memasang.");
+                }
+                else
+                {
+                    SetSubtitle($"{blockedReason} Arahkan ke wadah lalu klik Trigger untuk mengembalikan.");
+                }
+                return;
+            }
+
+            // Priority 2: If a removed non-screw component is held in hand and ready to install, guide to its seat on the laptop.
+            if (disassemblyManager != null &&
+                disassemblyManager.HeldManualPart != null &&
+                disassemblyManager.CanInstall(disassemblyManager.HeldManualPart, out _, checkTool: false))
+            {
+                LaptopDisassemblyPart heldPart = disassemblyManager.HeldManualPart;
+                guidanceTarget = heldPart;
+                guideToHomePosition = true;
+                customGuidanceWorldPos = null;
+                guidanceUntil = Time.unscaledTime + 8f;
+
+                EnsureTargetMarker();
+                targetMarker.gameObject.SetActive(true);
+                SetSubtitle($"Pasang {heldPart.DisplayName} ke posisi bertanda cyan di laptop.");
+                return;
+            }
+
             guidanceTarget = missionManager.GetGuidanceTarget(out bool installing);
+            guideToHomePosition = false;
             customGuidanceWorldPos = null;
             guidanceUntil = Time.unscaledTime + 6f;
 
@@ -1064,7 +1111,25 @@ namespace XRFixIt.AI
 
             EnsureTargetMarker();
             targetMarker.gameObject.SetActive(true);
-            SetSubtitle($"{(installing ? "Pasang kembali" : "Lepas")} {guidanceTarget.DisplayName}.");
+            if (guidanceTarget.IsScrew)
+            {
+                if (installing && guidanceTarget.IsRemoved)
+                {
+                    SetSubtitle($"Arahkan obeng ke {guidanceTarget.DisplayName} di wadah lalu klik Trigger untuk mengambil.");
+                }
+                else if (!installing)
+                {
+                    SetSubtitle($"Arahkan obeng ke {guidanceTarget.DisplayName} lalu klik Trigger untuk melepas.");
+                }
+                else
+                {
+                    SetSubtitle($"Pasang kembali {guidanceTarget.DisplayName}.");
+                }
+            }
+            else
+            {
+                SetSubtitle($"{(installing ? "Pasang kembali" : "Lepas")} {guidanceTarget.DisplayName}.");
+            }
         }
 
         private void EnsureTargetMarker()
@@ -1092,6 +1157,7 @@ namespace XRFixIt.AI
         private void ClearGuidance()
         {
             guidanceTarget = null;
+            guideToHomePosition = false;
             customGuidanceWorldPos = null;
             if (targetMarker != null) targetMarker.gameObject.SetActive(false);
         }

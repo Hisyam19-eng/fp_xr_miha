@@ -28,9 +28,13 @@ namespace XRFixIt.XR
         [SerializeField] private TMP_Text statusLabel;
         [SerializeField] private LaptopDisassemblyPart[] parts;
 
-        [Header("Physical Screwdriver Detection")]
+        [Header("Screwdriver Aim & Detection")]
         [SerializeField] private float screwTouchRadius = 0.032f;
-        [SerializeField] private float screwTouchCooldown = 0.6f;
+        [SerializeField] private float screwAimMaxDistance = 0.65f;
+        [SerializeField] private float screwAimRayRadius = 0.018f;
+        [SerializeField] private float holeAimRayRadius = 0.032f;
+        [SerializeField] private float holeSeatRadius = 0.055f;
+        [SerializeField] private float screwTouchCooldown = 0.25f;
 
         [Header("Tray Grid Layout")]
         [SerializeField] private int trayColumns = 3;
@@ -42,10 +46,9 @@ namespace XRFixIt.XR
         private readonly List<LaptopDisassemblyPart> traySlots = new List<LaptopDisassemblyPart>();
         private float lastScrewTouchTime = -10f;
         private float screwAttachTime = -10f;
-        private bool attachedScrewPickedFromDesk;
         private bool desktopClickStartedOnPart;
         private float desktopDragDistance;
-        private string lastFeedbackMessage = "Klik komponen atau pakai obeng pada sekrup";
+        private string lastFeedbackMessage = "Arahkan obeng ke sekrup lalu klik Trigger";
         private bool showInteractionFeedback;
         private WorldTextPanel missionPanel;
         private Camera playerCamera;
@@ -53,15 +56,35 @@ namespace XRFixIt.XR
         private bool missionPanelPlaced;
         private StorySequenceController story;
         private bool workbenchAvailable;
+        private LaptopDisassemblyPart hoveredToolScrew;
+        private LaptopDisassemblyPart activeHeldManualPart;
+        private bool wasAimingAtHole;
+
+        private LineRenderer holeIndicatorRing;
+        private Material holeIndicatorMaterial;
+        private GameObject holeIndicatorDot;
+        private Material holeDotMaterial;
 
         /// <summary>Read-only list of all tracked disassembly parts on this laptop.</summary>
         public IReadOnlyList<LaptopDisassemblyPart> Parts => parts;
+
+        /// <summary>Screw currently held on the screwdriver tip, if any.</summary>
+        public LaptopDisassemblyPart CarriedScrew => screwdriver != null ? screwdriver.AttachedScrew : null;
+
+        /// <summary>Non-screw component currently held manually in the player's hand, if any.</summary>
+        public LaptopDisassemblyPart HeldManualPart => activeHeldManualPart;
 
         /// <summary>Raised after a part finishes moving to the removed-parts tray.</summary>
         public event Action<LaptopDisassemblyPart> OnPartRemoved;
 
         /// <summary>Raised after a part finishes reinstalling onto the laptop.</summary>
         public event Action<LaptopDisassemblyPart> OnPartInstalled;
+
+        /// <summary>Raised when a screw is picked up onto the screwdriver tip, installed, or returned to the tray.</summary>
+        public event Action<LaptopDisassemblyPart> OnCarriedScrewChanged;
+
+        /// <summary>Raised when a non-screw component is grabbed or released manually.</summary>
+        public event Action<LaptopDisassemblyPart> OnHeldPartChanged;
 
         private void Awake()
         {
@@ -98,9 +121,18 @@ namespace XRFixIt.XR
 
         private void OnDisable()
         {
+            ClearScrewdriverFeedbackVisuals();
             SubscribePartEvents(false);
             SubscribeMissionEvents(false);
             if (inspectController != null) inspectController.OnInspectStateChanged -= HandleInspectStateChanged;
+        }
+
+        private void OnDestroy()
+        {
+            if (holeIndicatorRing != null) Destroy(holeIndicatorRing.gameObject);
+            if (holeIndicatorDot != null) Destroy(holeIndicatorDot);
+            if (holeIndicatorMaterial != null) Destroy(holeIndicatorMaterial);
+            if (holeDotMaterial != null) Destroy(holeDotMaterial);
         }
 
         private void Update()
@@ -110,11 +142,15 @@ namespace XRFixIt.XR
                 workbenchAvailable = CanUseWorkbench;
                 SetPartsInteractive(workbenchAvailable);
                 desktopClickStartedOnPart = false;
+                if (!workbenchAvailable)
+                {
+                    ClearScrewdriverFeedbackVisuals();
+                }
                 RefreshHud();
             }
             if (!workbenchAvailable) return;
 
-            CheckPhysicalScrewdriverTouch();
+            UpdateScrewdriverTargetingAndAction();
 
             if (!DesktopFallbackLocomotion.IsXRDisplayActive())
             {
@@ -294,7 +330,8 @@ namespace XRFixIt.XR
                 screwdriver.AttachedScrew = null;
             }
 
-            attachedScrewPickedFromDesk = false;
+            ClearScrewdriverFeedbackVisuals();
+            activeHeldManualPart = null;
             desktopClickStartedOnPart = false;
             traySlots.Clear();
             if (screwTrayDish != null)
@@ -313,9 +350,11 @@ namespace XRFixIt.XR
                 }
             }
 
-            lastFeedbackMessage = "Klik komponen atau pakai obeng pada sekrup";
+            lastFeedbackMessage = "Arahkan obeng ke sekrup lalu klik Trigger";
             showInteractionFeedback = false;
             SetPartsInteractive(CanUseWorkbench);
+            OnCarriedScrewChanged?.Invoke(null);
+            OnHeldPartChanged?.Invoke(null);
             RefreshHud();
         }
 
@@ -375,6 +414,8 @@ namespace XRFixIt.XR
                 }
 
                 part.BeginManualHold(interactor);
+                activeHeldManualPart = part;
+                OnHeldPartChanged?.Invoke(part);
                 SendHaptic(interactor);
                 SetFeedback($"Memegang {part.DisplayName} — lepaskan di meja untuk menaruh");
                 return true;
@@ -384,6 +425,8 @@ namespace XRFixIt.XR
             {
                 ReleaseTraySlot(part);
                 part.BeginManualHold(interactor);
+                activeHeldManualPart = part;
+                OnHeldPartChanged?.Invoke(part);
                 SendHaptic(interactor);
                 SetFeedback($"Memegang {part.DisplayName} — dekatkan ke laptop untuk memasang");
                 return true;
@@ -396,6 +439,12 @@ namespace XRFixIt.XR
         public void TryReleaseHeldPart(LaptopDisassemblyPart part)
         {
             if (part == null || !part.IsHeldByHand) return;
+
+            if (activeHeldManualPart == part)
+            {
+                activeHeldManualPart = null;
+                OnHeldPartChanged?.Invoke(null);
+            }
 
             const float reinstallSnapRadius = 0.10f;
             bool nearHomeSeat = (part.WorldCenter - part.HomeWorldPosition).sqrMagnitude <= reinstallSnapRadius * reinstallSnapRadius;
@@ -429,39 +478,36 @@ namespace XRFixIt.XR
                     return false;
                 }
 
-                // In VR while holding the screwdriver, unscrewed screws stick magnetically to the screwdriver tip
-                // so the player places them manually into the screw tray dish instead of flying away automatically.
-                if (ShouldUseMagneticScrewCarry(part))
+                if (part.IsScrew)
                 {
-                    if (screwdriver.HasAttachedScrew)
+                    EnsureScrewTrayDish();
+                    if (screwTrayDish != null)
                     {
-                        SetFeedback("Taruh sekrup yang menempel di obeng ke wadah sekrup dulu");
-                        return false;
+                        Vector3 slotWorld = screwTrayDish.AllocateSlotWorldPosition(part);
+                        part.AnimateRemove(screwTrayDish.transform, slotWorld, screwTrayDish.FloorWorldY);
+                    }
+                    else
+                    {
+                        int slot = AllocateTraySlot(part);
+                        ComputeTraySlotLocalPose(slot, out Vector3 localPos, out _);
+                        Transform parent = removedPartsTray != null ? removedPartsTray : transform;
+                        part.AnimateRemove(parent, parent.TransformPoint(localPos), transform.position.y);
                     }
 
-                    part.AnimateAttachToTool(screwdriver.TipTransform);
-                    screwdriver.AttachedScrew = part;
-                    attachedScrewPickedFromDesk = false;
-                    screwAttachTime = Time.unscaledTime;
-                    if (screwTrayDish != null) screwTrayDish.SetDropHighlight(true);
+                    if (screwdriver != null && screwdriver.IsHeld)
+                    {
+                        screwdriver.TriggerSpinBurst(0.38f);
+                        screwdriver.SendHapticPulse(hapticAmplitude, hapticDuration);
+                    }
                     SendHaptic(interactor);
-                    screwdriver.SendHapticPulse(hapticAmplitude, hapticDuration);
-                    SetFeedback($"Sekrup nempel di obeng ({part.DisplayName}) — taruh ke wadah sekrup");
+                    SetFeedback($"Dilepas & masuk wadah: {part.DisplayName}");
                     return true;
                 }
 
-                if (part.IsScrew && screwTrayDish != null)
-                {
-                    Vector3 slotWorld = screwTrayDish.AllocateSlotWorldPosition(part);
-                    part.AnimateRemove(screwTrayDish.transform, slotWorld, screwTrayDish.FloorWorldY);
-                }
-                else
-                {
-                    int slot = AllocateTraySlot(part);
-                    ComputeTraySlotLocalPose(slot, out Vector3 localPos, out _);
-                    Transform parent = removedPartsTray != null ? removedPartsTray : transform;
-                    part.AnimateRemove(parent, parent.TransformPoint(localPos), transform.position.y);
-                }
+                int partSlot = AllocateTraySlot(part);
+                ComputeTraySlotLocalPose(partSlot, out Vector3 partLocalPos, out _);
+                Transform trayParent = removedPartsTray != null ? removedPartsTray : transform;
+                part.AnimateRemove(trayParent, trayParent.TransformPoint(partLocalPos), transform.position.y);
                 SendHaptic(interactor);
                 SetFeedback($"Dilepas: {part.DisplayName}");
                 return true;
@@ -479,19 +525,21 @@ namespace XRFixIt.XR
                 {
                     if (screwdriver.HasAttachedScrew)
                     {
-                        SetFeedback("Obeng sudah membawa sekrup — pasang atau taruh dulu");
+                        SetFeedback("Obeng sudah membawa sekrup — pasang ke lubang yang menyala dulu");
                         return false;
                     }
 
                     ReleaseTraySlot(part);
                     if (screwTrayDish != null) screwTrayDish.ReleaseSlot(part);
+                    SetHoveredToolScrew(null, false);
                     part.PickUpFromDeskToTool(screwdriver.TipTransform);
                     screwdriver.AttachedScrew = part;
-                    attachedScrewPickedFromDesk = true;
                     screwAttachTime = Time.unscaledTime;
+                    wasAimingAtHole = false;
                     SendHaptic(interactor);
                     screwdriver.SendHapticPulse(hapticAmplitude, hapticDuration);
-                    SetFeedback($"Sekrup diambil ({part.DisplayName}) — arahkan ke lubang sekrup");
+                    SetFeedback($"Sekrup diambil ({part.DisplayName}) — arahkan ke lubang menyala lalu klik Trigger");
+                    OnCarriedScrewChanged?.Invoke(part);
                     return true;
                 }
 
@@ -506,7 +554,7 @@ namespace XRFixIt.XR
             return false;
         }
 
-        // ---------------------------------------------------------------- input & screwdriver proximity
+        // ---------------------------------------------------------------- input & screwdriver aim/trigger
 
         private bool ShouldUseMagneticScrewCarry(LaptopDisassemblyPart part)
         {
@@ -515,106 +563,392 @@ namespace XRFixIt.XR
             return screwdriver != null && screwdriver.IsHeld && screwdriver.TipTransform != null;
         }
 
-        private void CheckPhysicalScrewdriverTouch()
+        private void UpdateScrewdriverTargetingAndAction()
         {
             if (screwdriver == null) screwdriver = FindAnyObjectByType<ScrewdriverTool>();
-            if (screwdriver == null || !screwdriver.IsHeld || screwdriver.TipTransform == null) return;
-            if (parts == null) return;
-
-            Vector3 tipPos = screwdriver.TipTransform.position;
-
-            // 1) If a screw is currently stuck to the screwdriver tip, let the user place it on the desk or reinstall it.
-            if (screwdriver.HasAttachedScrew)
+            if (screwdriver == null || !screwdriver.IsHeld || screwdriver.TipTransform == null || parts == null)
             {
-                HandleCarriedScrewOnTip(tipPos);
+                ClearScrewdriverFeedbackVisuals();
                 return;
             }
 
+            Vector3 tipPos = screwdriver.TipTransform.position;
+            Vector3 tipDir = screwdriver.TipTransform.forward;
+            bool triggerClicked = screwdriver.ConsumeTriggerClick();
+
+            // 1) Carrying a screw on the screwdriver tip: highlight target hole and wait for Trigger click to install.
+            if (screwdriver.HasAttachedScrew)
+            {
+                SetHoveredToolScrew(null, false);
+                HandleCarriedScrewOnTip(tipPos, tipDir, triggerClicked);
+                return;
+            }
+
+            HideHoleIndicator();
+            wasAimingAtHole = false;
+            if (screwTrayDish != null) screwTrayDish.SetDropHighlight(false);
+
+            // 2) Aiming with empty screwdriver tip: highlight hovered screw before clicking Trigger.
+            LaptopDisassemblyPart targetedScrew = FindTargetedScrew(tipPos, tipDir, out bool actionable);
+            SetHoveredToolScrew(targetedScrew, actionable);
+
+            if (targetedScrew != null)
+            {
+                ScrewdriverAimState aimState = actionable ? ScrewdriverAimState.Actionable : ScrewdriverAimState.Locked;
+                screwdriver.UpdateAimPointer(true, targetedScrew.WorldCenter, aimState, showReticle: true);
+            }
+            else
+            {
+                Vector3 fallbackEnd = ComputeIdlePointerEnd(tipPos, tipDir, out bool hitSurface);
+                screwdriver.UpdateAimPointer(true, fallbackEnd, ScrewdriverAimState.Idle, showReticle: hitSurface);
+            }
+
+            // 3) Only act when the player explicitly clicks Trigger on the holding hand.
+            if (!triggerClicked) return;
             if (Time.unscaledTime - lastScrewTouchTime < screwTouchCooldown) return;
 
-            float bestDistSq = screwTouchRadius * screwTouchRadius;
-            LaptopDisassemblyPart closestScrew = null;
+            if (targetedScrew != null)
+            {
+                if (TryInteract(targetedScrew))
+                {
+                    SetHoveredToolScrew(null, false);
+                    lastScrewTouchTime = Time.unscaledTime;
+                }
+                else
+                {
+                    screwdriver.SendHapticPulse(0.14f, 0.04f);
+                }
+            }
+        }
+
+        private LaptopDisassemblyPart FindTargetedScrew(Vector3 tipPos, Vector3 tipDir, out bool actionable)
+        {
+            actionable = false;
+            LaptopDisassemblyPart bestProximity = null;
+            bool bestProximityActionable = false;
+            float bestProxDistSq = screwTouchRadius * screwTouchRadius;
+
+            LaptopDisassemblyPart bestRay = null;
+            bool bestRayActionable = false;
+            float bestRayPerp = float.MaxValue;
+            float bestRayAlong = float.MaxValue;
 
             for (int i = 0; i < parts.Length; i++)
             {
                 LaptopDisassemblyPart part = parts[i];
                 if (part == null || !part.IsScrew || part.IsAnimating || part.IsAttachedToTool) continue;
-                bool actionable = part.IsInstalled ? CanRemove(part) : CanInstall(part);
-                if (!actionable) continue;
 
-                float distSq = (part.WorldCenter - tipPos).sqrMagnitude;
-                if (distSq <= bestDistSq)
+                bool canAct = part.IsInstalled
+                    ? CanRemove(part)
+                    : CanInstall(part, out _, checkTool: false);
+
+                // Skip installed screws that are still hidden/blocked under an upper part (e.g. Casing Bawah)
+                // so the pointer never locks onto an occluded internal screw through the casing.
+                if (part.IsInstalled && !canAct) continue;
+
+                Vector3 center = part.WorldCenter;
+                Vector3 toScrew = center - tipPos;
+                float distSq = toScrew.sqrMagnitude;
+
+                if (distSq <= bestProxDistSq)
                 {
-                    bestDistSq = distSq;
-                    closestScrew = part;
+                    bestProxDistSq = distSq;
+                    bestProximity = part;
+                    bestProximityActionable = canAct;
+                }
+
+                float along = Vector3.Dot(toScrew, tipDir);
+                if (along < -0.01f || along > screwAimMaxDistance) continue;
+
+                float clampedAlong = Mathf.Max(0f, along);
+                float perpDist = (toScrew - tipDir * clampedAlong).magnitude;
+                float t = Mathf.Clamp01(clampedAlong / Mathf.Max(0.01f, screwAimMaxDistance));
+                float allowedRadius = Mathf.Lerp(0.014f, screwAimRayRadius, t);
+
+                if (perpDist <= allowedRadius)
+                {
+                    bool closerPerp = perpDist < bestRayPerp - 0.002f;
+                    bool tieCloserAlong = Mathf.Abs(perpDist - bestRayPerp) <= 0.002f && clampedAlong < bestRayAlong;
+                    if (bestRay == null || closerPerp || tieCloserAlong)
+                    {
+                        bestRay = part;
+                        bestRayActionable = canAct;
+                        bestRayPerp = perpDist;
+                        bestRayAlong = clampedAlong;
+                    }
                 }
             }
 
-            if (closestScrew != null && TryInteract(closestScrew))
+            if (bestProximity != null)
             {
-                lastScrewTouchTime = Time.unscaledTime;
+                actionable = bestProximityActionable;
+                return bestProximity;
             }
+
+            if (bestRay != null)
+            {
+                actionable = bestRayActionable;
+                return bestRay;
+            }
+
+            return null;
         }
 
-        private void HandleCarriedScrewOnTip(Vector3 tipPos)
+        private void HandleCarriedScrewOnTip(Vector3 tipPos, Vector3 tipDir, bool triggerClicked)
         {
             LaptopDisassemblyPart carried = screwdriver.AttachedScrew;
             if (carried == null) return;
-            if (carried.IsAnimating || Time.unscaledTime - screwAttachTime < 0.35f) return;
 
+            bool canInstallNow = CanInstall(carried, out string blockedReason);
+            Vector3 holePos = carried.HomeWorldPosition;
+
+            bool nearHole = (holePos - tipPos).sqrMagnitude <= holeSeatRadius * holeSeatRadius;
+            bool rayAtHole = IsRayPointingNear(tipPos, tipDir, holePos, screwAimMaxDistance, holeAimRayRadius);
+            bool aimedAtHole = canInstallNow && (nearHole || rayAtHole);
+
+            if (canInstallNow)
+            {
+                UpdateHoleIndicator(holePos, aimedAtHole);
+            }
+            else
+            {
+                HideHoleIndicator();
+            }
+
+            if (aimedAtHole && !wasAimingAtHole)
+            {
+                screwdriver.SendHapticPulse(0.09f, 0.025f);
+            }
+            wasAimingAtHole = aimedAtHole;
+
+            Vector3 trayHitPoint = Vector3.zero;
+            bool aimedAtTray = !aimedAtHole && IsAimingAtScrewTray(tipPos, tipDir, out trayHitPoint);
             if (screwTrayDish != null)
             {
-                screwTrayDish.SetDropHighlight(!attachedScrewPickedFromDesk);
+                screwTrayDish.SetDropHighlight(aimedAtTray);
             }
 
-            // Reinstall when approaching the screw's home hole on the laptop.
-            if (attachedScrewPickedFromDesk && CanInstall(carried))
+            if (aimedAtHole)
             {
-                const float seatRadius = 0.048f;
-                if ((carried.HomeWorldPosition - tipPos).sqrMagnitude <= seatRadius * seatRadius)
-                {
-                    screwdriver.AttachedScrew = null;
-                    attachedScrewPickedFromDesk = false;
-                    if (screwTrayDish != null) screwTrayDish.SetDropHighlight(false);
-                    carried.AnimateInstall();
-                    screwdriver.SendHapticPulse(hapticAmplitude, hapticDuration);
-                    SetFeedback($"Dipasang: {carried.DisplayName}");
-                    lastScrewTouchTime = Time.unscaledTime;
-                    return;
-                }
+                screwdriver.UpdateAimPointer(true, holePos, ScrewdriverAimState.Actionable, showReticle: true);
+            }
+            else if (aimedAtTray)
+            {
+                screwdriver.UpdateAimPointer(true, trayHitPoint, ScrewdriverAimState.Idle, showReticle: true);
+            }
+            else
+            {
+                Vector3 fallbackEnd = ComputeIdlePointerEnd(tipPos, tipDir, out bool hitSurface);
+                screwdriver.UpdateAimPointer(true, fallbackEnd, ScrewdriverAimState.Idle, showReticle: hitSurface);
             }
 
-            // Drop neatly into the magnetic screw tray dish when hovering over or near it.
-            if (screwTrayDish != null && screwTrayDish.IsPointOverTray(tipPos))
+            if (!triggerClicked) return;
+            if (carried.IsAnimating || Time.unscaledTime - screwAttachTime < 0.15f) return;
+
+            // Install into its home hole when aimed/near and Trigger is clicked.
+            if (aimedAtHole)
             {
-                Vector3 slotWorld = screwTrayDish.AllocateSlotWorldPosition(carried);
                 screwdriver.AttachedScrew = null;
-                attachedScrewPickedFromDesk = false;
-                screwTrayDish.SetDropHighlight(false);
-                carried.PlaceOnDeskAt(screwTrayDish.transform, slotWorld, screwTrayDish.FloorWorldY);
-                screwdriver.SendHapticPulse(hapticAmplitude * 0.8f, hapticDuration);
-                SetFeedback($"Ditaruh di wadah sekrup: {carried.DisplayName}");
+                wasAimingAtHole = false;
+                HideHoleIndicator();
+                if (screwTrayDish != null) screwTrayDish.SetDropHighlight(false);
+                carried.AnimateInstall();
+                screwdriver.TriggerSpinBurst(0.38f);
+                screwdriver.SendHapticPulse(hapticAmplitude, hapticDuration);
+                SetFeedback($"Dipasang: {carried.DisplayName}");
                 lastScrewTouchTime = Time.unscaledTime;
+                OnCarriedScrewChanged?.Invoke(null);
                 return;
             }
 
-            // Fallback: place manually onto the open desk outside the laptop footprint.
-            float deskSurfaceY = transform.position.y;
-            Vector3 localTip = transform.InverseTransformPoint(tipPos);
-            bool outsideLaptop = Mathf.Abs(localTip.x) > 0.21f || Mathf.Abs(localTip.z) > 0.16f;
-            bool nearDeskSurface = tipPos.y <= deskSurfaceY + 0.055f && tipPos.y >= deskSurfaceY - 0.08f;
-
-            if (outsideLaptop && nearDeskSurface)
+            // Allow returning the carried screw back into the tray if the player aims at the tray and clicks Trigger.
+            if (aimedAtTray && screwTrayDish != null)
             {
-                Transform deskParent = removedPartsTray != null ? removedPartsTray : transform;
+                Vector3 slotWorld = screwTrayDish.AllocateSlotWorldPosition(carried);
                 screwdriver.AttachedScrew = null;
-                attachedScrewPickedFromDesk = false;
-                if (screwTrayDish != null) screwTrayDish.SetDropHighlight(false);
-                carried.PlaceOnDeskAt(deskParent, new Vector3(tipPos.x, deskSurfaceY, tipPos.z), deskSurfaceY);
-                screwdriver.SendHapticPulse(hapticAmplitude * 0.8f, hapticDuration);
-                SetFeedback($"Ditaruh di meja: {carried.DisplayName}");
+                wasAimingAtHole = false;
+                HideHoleIndicator();
+                screwTrayDish.SetDropHighlight(false);
+                carried.PlaceOnDeskAt(screwTrayDish.transform, slotWorld, screwTrayDish.FloorWorldY);
+                screwdriver.SendHapticPulse(hapticAmplitude * 0.7f, hapticDuration);
+                SetFeedback($"Dikembalikan ke wadah: {carried.DisplayName}");
                 lastScrewTouchTime = Time.unscaledTime;
+                OnCarriedScrewChanged?.Invoke(null);
+                return;
             }
+
+            screwdriver.SendHapticPulse(0.12f, 0.03f);
+            SetFeedback(canInstallNow
+                ? $"Arahkan ke lubang {carried.DisplayName} yang menyala lalu klik Trigger"
+                : (string.IsNullOrEmpty(blockedReason) ? "Belum bisa memasang sekrup ini" : blockedReason));
+        }
+
+        private void SetHoveredToolScrew(LaptopDisassemblyPart nextScrew, bool actionable)
+        {
+            if (hoveredToolScrew != nextScrew)
+            {
+                if (hoveredToolScrew != null)
+                {
+                    hoveredToolScrew.SetToolHoverHighlight(false);
+                }
+
+                hoveredToolScrew = nextScrew;
+                if (hoveredToolScrew != null && screwdriver != null)
+                {
+                    screwdriver.SendHapticPulse(0.07f, 0.025f);
+                }
+            }
+
+            if (hoveredToolScrew != null)
+            {
+                hoveredToolScrew.SetToolHoverHighlight(true, actionable);
+            }
+        }
+
+        private void ClearScrewdriverFeedbackVisuals()
+        {
+            SetHoveredToolScrew(null, false);
+            HideHoleIndicator();
+            wasAimingAtHole = false;
+            if (screwTrayDish != null) screwTrayDish.SetDropHighlight(false);
+            if (screwdriver != null) screwdriver.SetAimPointerVisible(false);
+        }
+
+        private bool IsRayPointingNear(Vector3 origin, Vector3 dir, Vector3 target, float maxDist, float radius)
+        {
+            Vector3 toTarget = target - origin;
+            float along = Vector3.Dot(toTarget, dir);
+            if (along < -0.01f || along > maxDist) return false;
+            float perpDist = (toTarget - dir * Mathf.Max(0f, along)).magnitude;
+            return perpDist <= radius;
+        }
+
+        private bool IsAimingAtScrewTray(Vector3 tipPos, Vector3 tipDir, out Vector3 hitPoint)
+        {
+            hitPoint = Vector3.zero;
+            if (screwTrayDish == null) return false;
+
+            if (screwTrayDish.IsPointOverTray(tipPos, horizontalPadding: 0.035f, maxHeightAbove: 0.08f))
+            {
+                hitPoint = new Vector3(tipPos.x, screwTrayDish.FloorWorldY, tipPos.z);
+                return true;
+            }
+
+            // Intersect aim ray with the tray's floor plane.
+            Vector3 trayFloorPoint = new Vector3(screwTrayDish.transform.position.x, screwTrayDish.FloorWorldY, screwTrayDish.transform.position.z);
+            Plane trayPlane = new Plane(screwTrayDish.transform.up, trayFloorPoint);
+            Ray ray = new Ray(tipPos, tipDir);
+            if (trayPlane.Raycast(ray, out float enter) && enter > 0f && enter <= screwAimMaxDistance)
+            {
+                Vector3 candidate = ray.GetPoint(enter);
+                if (screwTrayDish.IsPointOverTray(candidate, horizontalPadding: 0.02f, maxHeightAbove: 0.05f))
+                {
+                    hitPoint = candidate;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private Vector3 ComputeIdlePointerEnd(Vector3 tipPos, Vector3 tipDir, out bool hitSurface)
+        {
+            if (Physics.Raycast(tipPos, tipDir, out RaycastHit hit, screwAimMaxDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                hitSurface = true;
+                return hit.point;
+            }
+
+            hitSurface = false;
+            return tipPos + tipDir * Mathf.Min(0.24f, screwAimMaxDistance);
+        }
+
+        private void UpdateHoleIndicator(Vector3 holeWorldPos, bool readyToSnap)
+        {
+            EnsureHoleIndicatorVisuals();
+            if (holeIndicatorRing == null) return;
+
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6.5f);
+            float radius = readyToSnap ? 0.0135f : Mathf.Lerp(0.0105f, 0.014f, pulse);
+            Vector3 center = holeWorldPos + Vector3.up * 0.0045f;
+
+            const int segments = 24;
+            holeIndicatorRing.enabled = true;
+            holeIndicatorRing.positionCount = segments;
+            Color ringColor = readyToSnap
+                ? new Color(0.22f, 1.0f, 0.58f, 1.0f)
+                : new Color(0.25f, 0.92f, 1.0f, Mathf.Lerp(0.60f, 0.95f, pulse));
+            holeIndicatorRing.startColor = ringColor;
+            holeIndicatorRing.endColor = ringColor;
+            holeIndicatorRing.startWidth = readyToSnap ? 0.0032f : 0.0022f;
+            holeIndicatorRing.endWidth = holeIndicatorRing.startWidth;
+
+            for (int i = 0; i < segments; i++)
+            {
+                float angle = (i / (float)segments) * Mathf.PI * 2f;
+                Vector3 offset = new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
+                holeIndicatorRing.SetPosition(i, center + offset);
+            }
+
+            if (holeIndicatorDot != null)
+            {
+                holeIndicatorDot.SetActive(true);
+                holeIndicatorDot.transform.position = center;
+                float dotSize = readyToSnap ? 0.0075f : Mathf.Lerp(0.0045f, 0.0062f, pulse);
+                holeIndicatorDot.transform.localScale = new Vector3(dotSize, 0.0018f, dotSize);
+                if (holeDotMaterial != null)
+                {
+                    holeDotMaterial.color = ringColor;
+                }
+            }
+        }
+
+        private void HideHoleIndicator()
+        {
+            if (holeIndicatorRing != null) holeIndicatorRing.enabled = false;
+            if (holeIndicatorDot != null) holeIndicatorDot.SetActive(false);
+        }
+
+        private void EnsureHoleIndicatorVisuals()
+        {
+            if (holeIndicatorRing != null) return;
+
+            Shader lineShader = Shader.Find("Sprites/Default") ?? Shader.Find("Universal Render Pipeline/Unlit");
+            Shader dotShader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+
+            GameObject ringGo = new GameObject("ScrewHoleTargetRing") { hideFlags = HideFlags.HideAndDontSave };
+            holeIndicatorRing = ringGo.AddComponent<LineRenderer>();
+            holeIndicatorRing.useWorldSpace = true;
+            holeIndicatorRing.loop = true;
+            holeIndicatorRing.numCornerVertices = 2;
+            holeIndicatorRing.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            holeIndicatorRing.receiveShadows = false;
+            if (lineShader != null)
+            {
+                holeIndicatorMaterial = new Material(lineShader) { hideFlags = HideFlags.HideAndDontSave };
+                holeIndicatorMaterial.color = Color.white;
+                holeIndicatorRing.sharedMaterial = holeIndicatorMaterial;
+            }
+            holeIndicatorRing.enabled = false;
+
+            holeIndicatorDot = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            holeIndicatorDot.name = "ScrewHoleTargetDot";
+            holeIndicatorDot.hideFlags = HideFlags.HideAndDontSave;
+            Collider col = holeIndicatorDot.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            Renderer r = holeIndicatorDot.GetComponent<Renderer>();
+            if (r != null)
+            {
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+                if (dotShader != null)
+                {
+                    holeDotMaterial = new Material(dotShader) { hideFlags = HideFlags.HideAndDontSave };
+                    holeDotMaterial.color = new Color(0.25f, 0.92f, 1.0f, 1.0f);
+                    r.sharedMaterial = holeDotMaterial;
+                }
+            }
+            holeIndicatorDot.SetActive(false);
         }
 
         private void EnsureScrewTrayDish()

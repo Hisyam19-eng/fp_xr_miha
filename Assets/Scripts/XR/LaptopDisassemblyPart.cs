@@ -47,8 +47,11 @@ namespace XRFixIt.XR
         [Header("Hover Colors")]
         [SerializeField] private Color readyEmissionColor = new Color(0.12f, 0.52f, 0.65f, 1f);
         [SerializeField] private Color lockedEmissionColor = new Color(0.55f, 0.18f, 0.08f, 1f);
+        [SerializeField] private float screwHighlightIntensity = 2.8f;
+        [SerializeField] private float partHighlightIntensity = 1.4f;
 
         private MaterialPropertyBlock propertyBlock;
+        private readonly System.Collections.Generic.List<Material> runtimeMaterials = new System.Collections.Generic.List<Material>();
         private Transform homeParent;
         private Vector3 homeLocalPosition;
         private Quaternion homeLocalRotation;
@@ -60,6 +63,10 @@ namespace XRFixIt.XR
         private Coroutine transition;
         private Transform holdingAttach;
         private Quaternion holdRotationOffset = Quaternion.identity;
+        private bool isInteractorHovered;
+        private bool isToolHovered;
+        private bool toolHoverActionable;
+        private bool emissionPrepared;
 
         /// <summary>Current install/remove phase.</summary>
         public DisassemblyPartState State { get; private set; } = DisassemblyPartState.Installed;
@@ -134,7 +141,7 @@ namespace XRFixIt.XR
             holdingAttach = null;
             TraySlotIndex = -1;
             HasNewReplacement = false;
-            SetEmission(Color.black);
+            ClearAllHighlights();
 
             if (homeParent != null)
             {
@@ -156,7 +163,20 @@ namespace XRFixIt.XR
             {
                 partRenderers = GetComponentsInChildren<Renderer>(true);
             }
+            PrepareEmissionMaterials();
             CaptureHomePose();
+        }
+
+        private void OnDestroy()
+        {
+            for (int i = 0; i < runtimeMaterials.Count; i++)
+            {
+                if (runtimeMaterials[i] != null)
+                {
+                    Destroy(runtimeMaterials[i]);
+                }
+            }
+            runtimeMaterials.Clear();
         }
 
         private void OnEnable()
@@ -172,7 +192,7 @@ namespace XRFixIt.XR
         {
             StopTransition();
             holdingAttach = null;
-            SetEmission(Color.black);
+            ClearAllHighlights();
             if (interactable == null) return;
             interactable.hoverEntered.RemoveListener(OnHoverEntered);
             interactable.hoverExited.RemoveListener(OnHoverExited);
@@ -202,8 +222,27 @@ namespace XRFixIt.XR
             }
             if (!enabledState)
             {
-                SetEmission(Color.black);
+                ClearAllHighlights();
             }
+            else
+            {
+                RefreshHighlight();
+            }
+        }
+
+        /// <summary>
+        /// Sets or clears hover glow driven by the screwdriver aim pointer/radius.
+        /// Never lights up while the part/screw is held, attached to the tool, or animating.
+        /// </summary>
+        public void SetToolHoverHighlight(bool hovered, bool actionable = true)
+        {
+            if (isToolHovered == hovered && (!hovered || toolHoverActionable == actionable))
+            {
+                return;
+            }
+            isToolHovered = hovered;
+            toolHoverActionable = actionable;
+            RefreshHighlight();
         }
 
         /// <summary>Animates lifting this part out of the laptop and placing it flat on the desk at realistic 1:1 scale.</summary>
@@ -226,7 +265,7 @@ namespace XRFixIt.XR
 
             CaptureHomePose();
             StopTransition();
-            SetEmission(Color.black);
+            ClearAllHighlights();
 
             Transform attach = interactor.GetAttachTransform(interactable);
             if (attach == null) return;
@@ -277,14 +316,38 @@ namespace XRFixIt.XR
             if (State != DisassemblyPartState.Removed || toolTip == null) return;
             CaptureHomePose();
             StopTransition();
-            SetEmission(Color.black);
+            ClearAllHighlights();
             SetInteractiveEnabled(false);
 
-            transform.SetParent(toolTip, true);
-            transform.localScale = ComputeRealisticLocalScale(toolTip);
-            transform.rotation = toolTip.rotation;
-            AlignVisualCenterTo(toolTip.position);
             State = DisassemblyPartState.AttachedToTool;
+            transition = StartCoroutine(PickUpToToolRoutine(toolTip));
+        }
+
+        private IEnumerator PickUpToToolRoutine(Transform toolTip)
+        {
+            transform.SetParent(toolTip, true);
+            Vector3 realisticScale = ComputeRealisticLocalScale(toolTip);
+            Vector3 startLocalPos = transform.localPosition;
+            Quaternion startLocalRot = transform.localRotation;
+            Vector3 startLocalScale = transform.localScale;
+
+            Vector3 currentCenterLocal = transform.InverseTransformPoint(WorldCenter);
+            Vector3 targetLocalPos = -Vector3.Scale(currentCenterLocal, realisticScale);
+
+            const float pickupDuration = 0.10f;
+            for (float elapsed = 0f; elapsed < pickupDuration; elapsed += Time.deltaTime)
+            {
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / pickupDuration));
+                transform.localPosition = Vector3.Lerp(startLocalPos, targetLocalPos, t);
+                transform.localRotation = Quaternion.Slerp(startLocalRot, Quaternion.identity, t);
+                transform.localScale = Vector3.Lerp(startLocalScale, realisticScale, t);
+                yield return null;
+            }
+
+            transform.localRotation = Quaternion.identity;
+            transform.localScale = realisticScale;
+            AlignVisualCenterTo(toolTip.position);
+            transition = null;
         }
 
         /// <summary>Detaches a screw from the screwdriver tip and seats it flat on the tray/desk at realistic 1:1 scale.</summary>
@@ -298,7 +361,7 @@ namespace XRFixIt.XR
         private IEnumerator RemoveFlatToDeskRoutine(Transform deskParent, Vector3 deskWorldCenter, float deskSurfaceY)
         {
             State = DisassemblyPartState.Removing;
-            SetEmission(Color.black);
+            ClearAllHighlights();
 
             Vector3 startPos = transform.position;
             Quaternion startRot = transform.rotation;
@@ -322,7 +385,7 @@ namespace XRFixIt.XR
         private IEnumerator InstallRoutine()
         {
             State = DisassemblyPartState.Installing;
-            SetEmission(Color.black);
+            ClearAllHighlights();
 
             transform.SetParent(homeParent, true);
             Vector3 startLocalPos = transform.localPosition;
@@ -363,7 +426,7 @@ namespace XRFixIt.XR
         private IEnumerator AttachToToolRoutine(Transform toolTip)
         {
             State = DisassemblyPartState.Removing;
-            SetEmission(Color.black);
+            ClearAllHighlights();
             SetInteractiveEnabled(false);
 
             Vector3 startPos = transform.position;
@@ -534,16 +597,16 @@ namespace XRFixIt.XR
 
         private void OnHoverEntered(HoverEnterEventArgs args)
         {
-            if (IsAnimating || manager == null) return;
-            bool actionable = State == DisassemblyPartState.Installed ? manager.CanRemove(this) : manager.CanInstall(this);
-            SetEmission(actionable ? readyEmissionColor : lockedEmissionColor);
+            isInteractorHovered = true;
+            RefreshHighlight();
         }
 
         private void OnHoverExited(HoverExitEventArgs args)
         {
             if (interactable == null || !interactable.isHovered)
             {
-                SetEmission(Color.black);
+                isInteractorHovered = false;
+                RefreshHighlight();
             }
         }
 
@@ -568,9 +631,97 @@ namespace XRFixIt.XR
             }
         }
 
+        private void ClearAllHighlights()
+        {
+            isInteractorHovered = false;
+            isToolHovered = false;
+            SetEmission(Color.black);
+        }
+
+        private void RefreshHighlight()
+        {
+            if (IsAnimating || IsAttachedToTool || IsHeldByHand || (PartCollider != null && !PartCollider.enabled))
+            {
+                SetEmission(Color.black);
+                return;
+            }
+
+            float intensity = isScrew ? screwHighlightIntensity : partHighlightIntensity;
+
+            if (isToolHovered)
+            {
+                Color baseColor = toolHoverActionable ? readyEmissionColor : lockedEmissionColor;
+                SetEmission(baseColor * intensity);
+                return;
+            }
+
+            if (isInteractorHovered && manager != null)
+            {
+                bool actionable = State == DisassemblyPartState.Installed
+                    ? manager.CanRemove(this)
+                    : manager.CanInstall(this);
+                Color baseColor = actionable ? readyEmissionColor : lockedEmissionColor;
+                SetEmission(baseColor * intensity);
+                return;
+            }
+
+            SetEmission(Color.black);
+        }
+
+        /// <summary>
+        /// Clones FBX/shared materials into runtime instances with the URP _EMISSION keyword enabled
+        /// so MaterialPropertyBlock _EmissionColor changes produce a clear glow without mutating shared assets.
+        /// </summary>
+        private void PrepareEmissionMaterials()
+        {
+            if (emissionPrepared || partRenderers == null) return;
+            emissionPrepared = true;
+
+            for (int i = 0; i < partRenderers.Length; i++)
+            {
+                Renderer r = partRenderers[i];
+                if (r == null) continue;
+
+                Material[] shared = r.sharedMaterials;
+                if (shared == null || shared.Length == 0) continue;
+
+                bool needsClone = false;
+                for (int m = 0; m < shared.Length; m++)
+                {
+                    if (shared[m] != null && !shared[m].IsKeywordEnabled("_EMISSION"))
+                    {
+                        needsClone = true;
+                        break;
+                    }
+                }
+
+                if (!needsClone) continue;
+
+                Material[] instances = new Material[shared.Length];
+                for (int m = 0; m < shared.Length; m++)
+                {
+                    Material src = shared[m];
+                    if (src == null) continue;
+
+                    Material clone = new Material(src) { hideFlags = HideFlags.HideAndDontSave };
+                    clone.EnableKeyword("_EMISSION");
+                    if (clone.HasProperty(EmissionColorId))
+                    {
+                        clone.SetColor(EmissionColorId, Color.black);
+                    }
+                    clone.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                    instances[m] = clone;
+                    runtimeMaterials.Add(clone);
+                }
+
+                r.sharedMaterials = instances;
+            }
+        }
+
         private void SetEmission(Color emission)
         {
             if (partRenderers == null || propertyBlock == null) return;
+            PrepareEmissionMaterials();
             for (int i = 0; i < partRenderers.Length; i++)
             {
                 Renderer r = partRenderers[i];

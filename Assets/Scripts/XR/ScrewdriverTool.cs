@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -8,9 +9,17 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace XRFixIt.XR
 {
+    /// <summary>Visual state of the screwdriver's aim pointer ray.</summary>
+    public enum ScrewdriverAimState
+    {
+        Idle,
+        Actionable,
+        Locked
+    }
+
     /// <summary>
     /// Controls a VR-grabbable screwdriver: hover highlighting, controller haptics,
-    /// trigger-driven bit spinning while held, and automatic desk return if dropped.
+    /// holding-hand trigger click & bit spinning, aim pointer beam, and automatic desk return if dropped.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(XRGrabInteractable))]
@@ -18,7 +27,7 @@ namespace XRFixIt.XR
     public class ScrewdriverTool : MonoBehaviour
     {
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
-        private static readonly List<UnityEngine.XR.InputDevice> LeftControllers = new List<UnityEngine.XR.InputDevice>();
+        private static readonly List<UnityEngine.XR.InputDevice> HandControllers = new List<UnityEngine.XR.InputDevice>();
 
         [Header("References")]
         [SerializeField] private XRGrabInteractable grabInteractable;
@@ -35,6 +44,13 @@ namespace XRFixIt.XR
         [SerializeField] private float spinDegreesPerSecond = 780f;
         [SerializeField] private Key desktopSpinKey = Key.Q;
 
+        [Header("Aim Pointer")]
+        [SerializeField] private float pointerLineWidth = 0.0022f;
+        [SerializeField] private float pointerReticleDiameter = 0.006f;
+        [SerializeField] private Color pointerIdleColor = new Color(0.75f, 0.90f, 1.0f, 0.35f);
+        [SerializeField] private Color pointerActionableColor = new Color(0.22f, 0.95f, 1.0f, 0.92f);
+        [SerializeField] private Color pointerLockedColor = new Color(1.0f, 0.36f, 0.20f, 0.85f);
+
         [Header("Desk Return Safety")]
         [SerializeField] private float minWorldY = 0.25f;
         [SerializeField] private float maxDistanceFromHome = 2.5f;
@@ -45,12 +61,21 @@ namespace XRFixIt.XR
         private Quaternion homeRotation;
         private bool hasHomePose;
         private bool activatedByGrabTrigger;
+        private bool wasTriggerPressed;
+        private bool pendingTriggerClick;
+        private float lastTriggerClickTime = -10f;
+        private float spinBurstUntil;
         private float nextSpinHapticTime;
+
+        private LineRenderer aimLine;
+        private Material aimLineMaterial;
+        private GameObject aimReticle;
+        private Material aimReticleMaterial;
 
         /// <summary>True while a VR controller or hand is holding the screwdriver.</summary>
         public bool IsHeld => grabInteractable != null && grabInteractable.isSelected;
 
-        /// <summary>True while the player holds Activate (trigger) while holding the screwdriver.</summary>
+        /// <summary>True while the screwdriver bit is actively spinning (trigger held or spin burst).</summary>
         public bool IsSpinning { get; private set; }
 
         /// <summary>Screw currently magnetically attached to the tip of this screwdriver, if any.</summary>
@@ -72,6 +97,73 @@ namespace XRFixIt.XR
             {
                 inputInteractor.SendHapticImpulse(amplitude, duration);
             }
+        }
+
+        /// <summary>
+        /// Returns true once when the holding hand clicks Trigger (rising edge), then clears the latch.
+        /// Ensures 1 trigger click performs 1 deliberate screw action.
+        /// </summary>
+        public bool ConsumeTriggerClick()
+        {
+            if (!pendingTriggerClick) return false;
+            pendingTriggerClick = false;
+            return true;
+        }
+
+        /// <summary>Spins the screwdriver bit and sends light haptic pulses for <paramref name="duration"/> seconds.</summary>
+        public void TriggerSpinBurst(float duration = 0.35f)
+        {
+            spinBurstUntil = Mathf.Max(spinBurstUntil, Time.unscaledTime + Mathf.Max(0.05f, duration));
+        }
+
+        /// <summary>Updates the visual aim laser and reticle projecting from the screwdriver tip.</summary>
+        public void UpdateAimPointer(bool visible, Vector3 endPoint, ScrewdriverAimState state, bool showReticle = false)
+        {
+            if (!visible || !IsHeld || tipTransform == null)
+            {
+                SetAimPointerVisible(false);
+                return;
+            }
+
+            EnsureAimPointerVisuals();
+            if (aimLine == null) return;
+
+            Color c = state switch
+            {
+                ScrewdriverAimState.Actionable => pointerActionableColor,
+                ScrewdriverAimState.Locked => pointerLockedColor,
+                _ => pointerIdleColor
+            };
+
+            aimLine.enabled = true;
+            aimLine.SetPosition(0, tipTransform.position);
+            aimLine.SetPosition(1, endPoint);
+            aimLine.startColor = new Color(c.r, c.g, c.b, c.a * 0.65f);
+            aimLine.endColor = c;
+
+            if (aimReticle != null)
+            {
+                aimReticle.SetActive(showReticle);
+                if (showReticle)
+                {
+                    aimReticle.transform.position = endPoint;
+                    float scale = state == ScrewdriverAimState.Actionable
+                        ? pointerReticleDiameter * 1.25f
+                        : pointerReticleDiameter;
+                    aimReticle.transform.localScale = Vector3.one * scale;
+                    if (aimReticleMaterial != null)
+                    {
+                        aimReticleMaterial.color = c;
+                    }
+                }
+            }
+        }
+
+        /// <summary>Hides the aim laser and reticle immediately.</summary>
+        public void SetAimPointerVisible(bool visible)
+        {
+            if (aimLine != null) aimLine.enabled = visible;
+            if (aimReticle != null && !visible) aimReticle.SetActive(false);
         }
 
         private void Awake()
@@ -109,6 +201,10 @@ namespace XRFixIt.XR
         {
             IsSpinning = false;
             activatedByGrabTrigger = false;
+            wasTriggerPressed = false;
+            pendingTriggerClick = false;
+            spinBurstUntil = 0f;
+            SetAimPointerVisible(false);
             SetHoverHighlight(false);
 
             if (grabInteractable == null) return;
@@ -120,13 +216,30 @@ namespace XRFixIt.XR
             grabInteractable.deactivated.RemoveListener(OnDeactivated);
         }
 
+        private void OnDestroy()
+        {
+            if (aimLine != null) Destroy(aimLine.gameObject);
+            if (aimReticle != null) Destroy(aimReticle);
+            if (aimLineMaterial != null) Destroy(aimLineMaterial);
+            if (aimReticleMaterial != null) Destroy(aimReticleMaterial);
+        }
+
         private void Update()
         {
             if (IsHeld)
             {
-                bool leftTriggerPressed = IsLeftControllerTriggerPressed();
+                bool holdingTriggerPressed = IsHoldingHandTriggerPressed();
                 bool desktopSpinPressed = Keyboard.current != null && desktopSpinKey != Key.None && Keyboard.current[desktopSpinKey].isPressed;
-                IsSpinning = leftTriggerPressed || activatedByGrabTrigger || desktopSpinPressed;
+                bool triggerPressedNow = activatedByGrabTrigger || holdingTriggerPressed || desktopSpinPressed;
+
+                if (triggerPressedNow && !wasTriggerPressed)
+                {
+                    RegisterTriggerClick();
+                }
+                wasTriggerPressed = triggerPressedNow;
+
+                bool burstActive = Time.unscaledTime < spinBurstUntil;
+                IsSpinning = triggerPressedNow || burstActive;
 
                 if (IsSpinning && spinPivot != null)
                 {
@@ -146,6 +259,10 @@ namespace XRFixIt.XR
             }
 
             IsSpinning = false;
+            wasTriggerPressed = false;
+            pendingTriggerClick = false;
+            spinBurstUntil = 0f;
+            SetAimPointerVisible(false);
             EnsurePhysicalGravity();
 
             if (hasHomePose)
@@ -194,6 +311,8 @@ namespace XRFixIt.XR
         private void OnSelectEntered(SelectEnterEventArgs args)
         {
             holdingInteractor = args.interactorObject;
+            wasTriggerPressed = IsHoldingHandTriggerPressed();
+            pendingTriggerClick = false;
             SetHoverHighlight(false);
             SendHaptic(args.interactorObject);
         }
@@ -203,6 +322,10 @@ namespace XRFixIt.XR
             if (holdingInteractor == args.interactorObject) holdingInteractor = null;
             IsSpinning = false;
             activatedByGrabTrigger = false;
+            wasTriggerPressed = false;
+            pendingTriggerClick = false;
+            spinBurstUntil = 0f;
+            SetAimPointerVisible(false);
             EnsurePhysicalGravity();
             if (toolRigidbody != null && Mathf.Abs(Vector3.Dot(transform.forward, Vector3.up)) > 0.65f)
             {
@@ -217,12 +340,21 @@ namespace XRFixIt.XR
             if (IsHeld)
             {
                 activatedByGrabTrigger = true;
+                RegisterTriggerClick();
             }
         }
 
         private void OnDeactivated(DeactivateEventArgs args)
         {
             activatedByGrabTrigger = false;
+        }
+
+        private void RegisterTriggerClick()
+        {
+            // Small debounce so XR activated event + InputDevice trigger poll on the same press never double-fire.
+            if (Time.unscaledTime - lastTriggerClickTime < 0.08f) return;
+            lastTriggerClickTime = Time.unscaledTime;
+            pendingTriggerClick = true;
         }
 
         private void EnsurePhysicalGravity()
@@ -232,26 +364,86 @@ namespace XRFixIt.XR
             if (!toolRigidbody.useGravity) toolRigidbody.useGravity = true;
         }
 
-        private static bool IsLeftControllerTriggerPressed()
+        private bool IsHoldingHandTriggerPressed()
         {
-            LeftControllers.Clear();
-            InputDevices.GetDevicesWithCharacteristics(
-                InputDeviceCharacteristics.Controller | InputDeviceCharacteristics.Left,
-                LeftControllers);
+            if (holdingInteractor == null) return false;
 
-            for (int i = 0; i < LeftControllers.Count; i++)
+            InputDeviceCharacteristics handFilter = InputDeviceCharacteristics.None;
+            if (holdingInteractor.handedness == InteractorHandedness.Left)
             {
-                UnityEngine.XR.InputDevice dev = LeftControllers[i];
+                handFilter = InputDeviceCharacteristics.Left;
+            }
+            else if (holdingInteractor.handedness == InteractorHandedness.Right)
+            {
+                handFilter = InputDeviceCharacteristics.Right;
+            }
+            else
+            {
+                return false;
+            }
+
+            HandControllers.Clear();
+            InputDevices.GetDevicesWithCharacteristics(
+                InputDeviceCharacteristics.Controller | handFilter,
+                HandControllers);
+
+            for (int i = 0; i < HandControllers.Count; i++)
+            {
+                UnityEngine.XR.InputDevice dev = HandControllers[i];
                 if (dev.TryGetFeatureValue(UnityEngine.XR.CommonUsages.triggerButton, out bool triggerBtn) && triggerBtn)
                 {
                     return true;
                 }
-                if (dev.TryGetFeatureValue(UnityEngine.XR.CommonUsages.trigger, out float triggerVal) && triggerVal > 0.35f)
+                if (dev.TryGetFeatureValue(UnityEngine.XR.CommonUsages.trigger, out float triggerVal) && triggerVal > 0.55f)
                 {
                     return true;
                 }
             }
             return false;
+        }
+
+        private void EnsureAimPointerVisuals()
+        {
+            if (aimLine != null) return;
+
+            Shader lineShader = Shader.Find("Sprites/Default") ?? Shader.Find("Universal Render Pipeline/Unlit");
+            Shader reticleShader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+
+            GameObject lineGo = new GameObject("ScrewdriverAimLine") { hideFlags = HideFlags.HideAndDontSave };
+            aimLine = lineGo.AddComponent<LineRenderer>();
+            aimLine.useWorldSpace = true;
+            aimLine.positionCount = 2;
+            aimLine.startWidth = pointerLineWidth;
+            aimLine.endWidth = pointerLineWidth * 0.7f;
+            aimLine.numCapVertices = 4;
+            aimLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            aimLine.receiveShadows = false;
+            if (lineShader != null)
+            {
+                aimLineMaterial = new Material(lineShader) { hideFlags = HideFlags.HideAndDontSave };
+                aimLineMaterial.color = Color.white;
+                aimLine.sharedMaterial = aimLineMaterial;
+            }
+            aimLine.enabled = false;
+
+            aimReticle = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            aimReticle.name = "ScrewdriverAimReticle";
+            aimReticle.hideFlags = HideFlags.HideAndDontSave;
+            Collider col = aimReticle.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            Renderer reticleRenderer = aimReticle.GetComponent<Renderer>();
+            if (reticleRenderer != null)
+            {
+                reticleRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                reticleRenderer.receiveShadows = false;
+                if (reticleShader != null)
+                {
+                    aimReticleMaterial = new Material(reticleShader) { hideFlags = HideFlags.HideAndDontSave };
+                    aimReticleMaterial.color = pointerActionableColor;
+                    reticleRenderer.sharedMaterial = aimReticleMaterial;
+                }
+            }
+            aimReticle.SetActive(false);
         }
 
         /// <summary>Adds subtle metallic fins on the chuck so rotational spin is unmistakably visible.</summary>
