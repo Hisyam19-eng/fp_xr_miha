@@ -1,6 +1,6 @@
 # Pembagian Tugas Tim (5 Orang) — Project XR FixIt (`fp_xr_miha`)
 
-Dokumen ini disusun berdasarkan [rencanaku.md](rencanaku.md) serta struktur project Unity yang sudah ada (`Main_XR_FixIt.unity`, `LaptopDisassemblyManager`, `Kamar_Kosan_Room.prefab`, `MihaAssistantController`).
+Dokumen ini disusun berdasarkan [rencanaku.md](rencanaku.md) serta struktur project Unity yang sudah ada (`Main_XR_FixIt.unity`, `LaptopDisassemblyManager`, `Kamar_Kosan_Room.prefab`, `MihaAssistantController`). Untuk detail alur cerita dan naskah audio, lihat [STORYBOARD.md](STORYBOARD.md) dan [AUDIO_SCRIPTS_AND_PROMPTS.md](AUDIO_SCRIPTS_AND_PROMPTS.md).
 
 ---
 
@@ -54,7 +54,7 @@ Dokumen ini disusun berdasarkan [rencanaku.md](rencanaku.md) serta struktur proj
     3. NPC muncul/masuk, berdialog dengan Player, dan memicu `MissionManager` untuk menentukan misi random.
   - Membuat `DialogueManager.cs` yang memutar `AudioClip` suara NPC dan Player secara bergantian sesuai urutan dialog, sekaligus menampilkan teks **Subtitle UI**.
   - Mengedit/memotong (*trim* & normalisasi volume) file audio rekaman *voice actress* menjadi `.wav`/`.ogg` siap pakai di Unity.
-- **File Utama:** `Assets/Audio/Voice/`, `Assets/Scripts/Story/StorySequenceController.cs`, `Assets/Scripts/Story/DialogueManager.cs`.
+- **File Utama:** `Assets/Audio/Voice/`, `Assets/Audio/BGM/`, `Assets/Scripts/Story/StorySequenceController.cs`, `Assets/Scripts/Story/DialogueManager.cs`, `Assets/Scripts/Audio/BacksoundManager.cs`.
 
 ---
 
