@@ -81,6 +81,8 @@ namespace XRFixIt.AI
         private Vector3 followVelocity;
         private bool hasFollowAnchor;
         private readonly RaycastHit[] obstacleHits = new RaycastHit[12];
+        private readonly Collider[] overlapColliders = new Collider[16];
+        private SphereCollider clearanceProbe;
         private float guidanceUntil;
         private bool guidancePending;
         private string subtitleText;
@@ -99,9 +101,18 @@ namespace XRFixIt.AI
 
             EnsureAudioSource();
             EnsureSubtitleLabel();
+            EnsureClearanceProbe();
             homePosition = transform.position;
             followAnchorPosition = homePosition;
             hasFollowAnchor = true;
+        }
+
+        private void OnDestroy()
+        {
+            if (clearanceProbe != null)
+            {
+                Destroy(clearanceProbe.gameObject);
+            }
         }
 
         private void OnEnable()
@@ -214,16 +225,18 @@ namespace XRFixIt.AI
 
         private Vector3 ComputeDynamicDestination(Camera camera, bool inspectingLaptop)
         {
-            // During top-down laptop inspect, park Miha cleanly to the right-far side of the desk so Miha never blocks the laptop or tray.
+            // During top-down laptop inspect, park Miha cleanly to the right side of the desk so Miha never blocks the laptop, tray, or clips the back wall.
             if (inspectingLaptop)
             {
                 Vector3 deskForward = inspectController.InspectForward;
                 if (deskForward.sqrMagnitude < 0.001f) deskForward = Vector3.left;
                 Vector3 deskRight = Vector3.Cross(Vector3.up, deskForward).normalized;
+                Vector3 reference = inspectController.FocusWorldPosition + Vector3.up * 0.16f;
                 Vector3 parked = inspectController.FocusWorldPosition
-                    + deskRight * 0.36f
-                    + deskForward * 0.14f
-                    + Vector3.up * 0.14f;
+                    + deskRight * 0.34f
+                    + deskForward * 0.02f
+                    + Vector3.up * 0.15f;
+                parked = ResolveRoomClearance(parked, reference);
                 followAnchorPosition = parked;
                 hasFollowAnchor = true;
                 return parked;
@@ -245,29 +258,6 @@ namespace XRFixIt.AI
                 + Vector3.up * followHeightOffset;
             desired.y = Mathf.Clamp(desired.y, 0.96f, 2.05f);
 
-            // Keep Miha clear of walls and solid furniture between the camera and desired spot.
-            Vector3 fromCam = desired - camera.transform.position;
-            float desiredDist = fromCam.magnitude;
-            if (desiredDist > 0.1f)
-            {
-                Vector3 dir = fromCam / desiredDist;
-                int hitCount = Physics.SphereCastNonAlloc(camera.transform.position, 0.15f, dir, obstacleHits,
-                    desiredDist, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-                float safeDist = desiredDist;
-                for (int i = 0; i < hitCount; i++)
-                {
-                    RaycastHit hit = obstacleHits[i];
-                    if (hit.collider == null) continue;
-                    if (hit.transform.IsChildOf(transform)) continue;
-                    if (xrOrigin != null && hit.transform.IsChildOf(xrOrigin.transform)) continue;
-                    if (hit.distance > 0.05f)
-                    {
-                        safeDist = Mathf.Min(safeDist, Mathf.Max(0.45f, hit.distance - 0.14f));
-                    }
-                }
-                desired = camera.transform.position + dir * safeDist;
-            }
-
             // Never hover directly above the laptop footprint so Miha never blocks disassembly work.
             if (disassemblyManager != null)
             {
@@ -283,6 +273,10 @@ namespace XRFixIt.AI
                 }
             }
 
+            // Keep Miha strictly inside the room and outside every wall, corkboard, cabinet, and desk collider.
+            desired = ResolveRoomClearance(desired, camera.transform.position);
+            desired.y = Mathf.Clamp(desired.y, 0.96f, 2.05f);
+
             if (!hasFollowAnchor || (desired - followAnchorPosition).sqrMagnitude > followDeadzone * followDeadzone)
             {
                 followAnchorPosition = desired;
@@ -290,6 +284,74 @@ namespace XRFixIt.AI
             }
 
             return followAnchorPosition;
+        }
+
+        private void EnsureClearanceProbe()
+        {
+            if (clearanceProbe != null) return;
+            GameObject probeGo = new GameObject("MihaClearanceProbe") { hideFlags = HideFlags.HideAndDontSave, layer = 2 };
+            clearanceProbe = probeGo.AddComponent<SphereCollider>();
+            clearanceProbe.isTrigger = true;
+            clearanceProbe.radius = 0.22f;
+        }
+
+        private bool IsIgnoredClearanceCollider(Collider other)
+        {
+            if (other == null) return true;
+            if (other.transform.IsChildOf(transform)) return true;
+            if (xrOrigin != null && other.transform.IsChildOf(xrOrigin.transform)) return true;
+            if (other.attachedRigidbody != null && !other.attachedRigidbody.isKinematic) return true;
+            return false;
+        }
+
+        private Vector3 ResolveRoomClearance(Vector3 candidate, Vector3 referencePoint)
+        {
+            const float radius = 0.22f;
+            Vector3 fromRef = candidate - referencePoint;
+            float dist = fromRef.magnitude;
+            if (dist > 0.08f)
+            {
+                Vector3 dir = fromRef / dist;
+                int hitCount = Physics.SphereCastNonAlloc(referencePoint, radius, dir, obstacleHits,
+                    dist, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                float safeDist = dist;
+                for (int i = 0; i < hitCount; i++)
+                {
+                    RaycastHit hit = obstacleHits[i];
+                    if (IsIgnoredClearanceCollider(hit.collider)) continue;
+                    if (hit.distance > 0.02f)
+                    {
+                        safeDist = Mathf.Min(safeDist, Mathf.Max(0.28f, hit.distance - 0.08f));
+                    }
+                }
+                candidate = referencePoint + dir * safeDist;
+            }
+
+            if (clearanceProbe == null) return candidate;
+
+            for (int iter = 0; iter < 4; iter++)
+            {
+                int overlapCount = Physics.OverlapSphereNonAlloc(candidate, radius, overlapColliders,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                bool pushed = false;
+                for (int i = 0; i < overlapCount; i++)
+                {
+                    Collider other = overlapColliders[i];
+                    if (IsIgnoredClearanceCollider(other)) continue;
+
+                    if (Physics.ComputePenetration(
+                        clearanceProbe, candidate, Quaternion.identity,
+                        other, other.transform.position, other.transform.rotation,
+                        out Vector3 pushDir, out float pushDist))
+                    {
+                        candidate += pushDir * (pushDist + 0.02f);
+                        pushed = true;
+                    }
+                }
+                if (!pushed) break;
+            }
+
+            return candidate;
         }
 
         private void UpdateSpeechBubblePlacement(Camera camera, bool inspectingLaptop)
