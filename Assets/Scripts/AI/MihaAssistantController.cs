@@ -155,7 +155,7 @@ namespace XRFixIt.AI
 
             for (int i = 0; i < XrControllers.Count; i++)
             {
-                if (XrControllers[i].TryGetFeatureValue(UnityEngine.XR.CommonUsages.primaryButton, out bool pressed) && pressed)
+                if (XrControllers[i].TryGetFeatureValue(UnityEngine.XR.CommonUsages.secondaryButton, out bool pressed) && pressed)
                 {
                     return true;
                 }
@@ -415,7 +415,7 @@ namespace XRFixIt.AI
         private string BuildIdleHint()
         {
             return DesktopFallbackLocomotion.IsXRDisplayActive()
-                ? "[Tahan X] Tanya Miha"
+                ? "[Tahan Y] Tanya Miha"
                 : $"[Tahan {desktopPushToTalkKey}] Tanya Miha";
         }
     }
