@@ -185,7 +185,7 @@ MonoBehaviour:
   standLabel: BERDIRI
   sitColor: {r: 0.2, g: 0.75, b: 0.35, a: 1}
   standColor: {r: 0.95, g: 0.6, b: 0.15, a: 1}
-  startSeated: 1
+  startSeated: 0
   toggleSeatKey: 20
   toggleCooldown: 0.35
   allowDesktopMouseClick: 1
@@ -299,6 +299,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 7100000000000000001, guid: 804f1c7e666df467ba67646d68519735, type: 3}
+      propertyPath: autoStartRandomOnStart
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 8177263043088013623, guid: 804f1c7e666df467ba67646d68519735, type: 3}
       propertyPath: m_LocalPosition.x
       value: -1.3
@@ -1198,6 +1202,233 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
+--- !u!1 &738744678
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 738744681}
+  - component: {fileID: 738744680}
+  - component: {fileID: 738744682}
+  - component: {fileID: 738744679}
+  m_Layer: 0
+  m_Name: Story Door Interactable
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!82 &738744679
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 738744678}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+--- !u!65 &738744680
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 738744678}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.099999994, y: 2.07, z: 0.88}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!4 &738744681
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 738744678}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -1.64, y: 1.04, z: 1.05}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1991577560}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &738744682
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 738744678}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a35f6cfbfba9b548aaa00d52cfe8a50, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Unity.XR.Interaction.Toolkit::UnityEngine.XR.Interaction.Toolkit.Interactables.XRSimpleInteractable
+  m_InteractionManager: {fileID: 0}
+  m_Colliders:
+  - {fileID: 738744680}
+  m_InteractionLayers:
+    m_Bits: 1
+  m_DistanceCalculationMode: 1
+  m_SelectMode: 0
+  m_FocusMode: 1
+  m_CustomReticle: {fileID: 0}
+  m_AllowGazeInteraction: 0
+  m_AllowGazeSelect: 0
+  m_OverrideGazeTimeToSelect: 0
+  m_GazeTimeToSelect: 0.5
+  m_OverrideTimeToAutoDeselectGaze: 0
+  m_TimeToAutoDeselectGaze: 3
+  m_AllowGazeAssistance: 0
+  m_FirstHoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastHoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstSelectEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastSelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_SelectEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_SelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstFocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastFocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Activated:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Deactivated:
+    m_PersistentCalls:
+      m_Calls: []
+  m_StartingHoverFilters: []
+  m_StartingSelectFilters: []
+  m_StartingInteractionStrengthFilters: []
+  m_AutoFindParentInteractableInHierarchy: 0
+  m_ParentInteractableObject: {fileID: 0}
 --- !u!1 &844743547
 GameObject:
   m_ObjectHideFlags: 0
@@ -3091,6 +3322,17 @@ Transform:
   - {fileID: 1257299827}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1826209063 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7100000000000000001, guid: 804f1c7e666df467ba67646d68519735, type: 3}
+  m_PrefabInstance: {fileID: 135831774}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4c9b847271294e02b959cc04a03706fa, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.Gameplay.MissionManager
 --- !u!1 &1833286171
 GameObject:
   m_ObjectHideFlags: 0
@@ -3594,6 +3836,155 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 3.4, y: 2.7, z: 0.12}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &1991577556
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1991577560}
+  - component: {fileID: 1991577559}
+  - component: {fileID: 1991577558}
+  - component: {fileID: 1991577557}
+  m_Layer: 0
+  m_Name: Repair Story
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1991577557
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1991577556}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f12721318394289b35ea0e072c14d52, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.Story.StorySequenceController
+  missionManager: {fileID: 1826209063}
+  chairSeatController: {fileID: 69944589}
+  dialogueManager: {fileID: 1991577558}
+  backsoundManager: {fileID: 1991577559}
+  doorInteractable: {fileID: 738744682}
+  doorKnockSource: {fileID: 738744679}
+  doorKnockClip: {fileID: 0}
+  doorKnockInterval: 4.5
+  doorReminderDelay: 18
+  playStoryOnStart: 1
+  requireDoorInteraction: 1
+  debugOpenDoorKey: 25
+  mihaWakeUpLine:
+    speakerName: Miha
+    subtitleText: Halo selamat siang.. gimana tidurmu hari ini? Nyenyak?? Ayo bangun, masih ada kerjaan dan laptop klien yang harus dikerjain..
+    voiceClip: {fileID: 0}
+    postDelaySeconds: 0.4
+    fallbackReadDuration: 6.5
+  mihaDoorReminderLine:
+    speakerName: Miha
+    subtitleText: Eh, kayaknya ada yang ngetok pintu tuh. Coba dicek dulu, mungkin kliennya udah datang.
+    voiceClip: {fileID: 0}
+    postDelaySeconds: 0.4
+    fallbackReadDuration: 4.5
+  mihaReadyToStartLine:
+    speakerName: Miha
+    subtitleText: Sudah siap.. kita mulai!
+    voiceClip: {fileID: 0}
+    postDelaySeconds: 0.4
+    fallbackReadDuration: 2.5
+  mihaMissionDoneLine:
+    speakerName: Miha
+    subtitleText: Mantap! Laptopnya udah beres dan aman. Kerja bagus!
+    voiceClip: {fileID: 0}
+    postDelaySeconds: 0.4
+    fallbackReadDuration: 3.5
+  clientGreetingLine:
+    speakerName: Klien
+    subtitleText: Permisi, Kak! Maaf mengganggu istirahatnya, saya mau minta tolong servis laptop nih.
+    voiceClip: {fileID: 0}
+    postDelaySeconds: 0.4
+    fallbackReadDuration: 4.5
+  clientBatteryComplaintLine:
+    speakerName: Klien
+    subtitleText: Jadi gini, laptop saya baterainya udah drop parah. Baru dicabut dari charger sebentar aja langsung mati. Tolong diganti baterainya ya, Kak.
+    voiceClip: {fileID: 0}
+    postDelaySeconds: 0.4
+    fallbackReadDuration: 6.5
+  clientRamComplaintLine:
+    speakerName: Klien
+    subtitleText: Jadi gini, laptop saya belakangan lemot banget buat buka banyak aplikasi sekaligus. Tolong ditambahin RAM-nya ya, Kak, biar nggak nge-lag lagi.
+    voiceClip: {fileID: 0}
+    postDelaySeconds: 0.4
+    fallbackReadDuration: 6.5
+  clientPasteComplaintLine:
+    speakerName: Klien
+    subtitleText: Jadi gini, laptop saya gampang banget panas, kipasnya sampai kenceng banget terus tiba-tiba nge-lag. Kayaknya perlu di-repasta deh CPU-nya, tolong dicek ya, Kak.
+    voiceClip: {fileID: 0}
+    postDelaySeconds: 0.4
+    fallbackReadDuration: 7
+  clientThanksLine:
+    speakerName: Klien
+    subtitleText: Wah, makasih banyak ya, Kak! Laptopnya sekarang udah normal lagi. Sangat membantu!
+    voiceClip: {fileID: 0}
+    postDelaySeconds: 0.4
+    fallbackReadDuration: 4.5
+--- !u!114 &1991577558
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1991577556}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2c785d1e5adc4819b5d61d0511002b9c, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.Story.DialogueManager
+  voiceAudioSource: {fileID: 0}
+  backsoundManager: {fileID: 1991577559}
+  subtitleRoot: {fileID: 0}
+  speakerLabel: {fileID: 0}
+  subtitleLabel: {fileID: 0}
+--- !u!114 &1991577559
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1991577556}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2273d061f3e74ce1b181e03d651a0d24, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.Audio.BacksoundManager
+  wakeUpBgm: {fileID: 0}
+  workingBgm: {fileID: 0}
+  bgmVolume: 0.35
+  duckMultiplier: 0.45
+  crossfadeDuration: 1.5
+  duckFadeDuration: 0.25
+  playWakeUpOnStart: 1
+--- !u!4 &1991577560
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1991577556}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 738744681}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -3613,3 +4004,4 @@ SceneRoots:
   - {fileID: 1953658823}
   - {fileID: 135831774}
   - {fileID: 1200667311}
+  - {fileID: 1991577560}
