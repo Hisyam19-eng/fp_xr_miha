@@ -1,0 +1,9 @@
+{
+  "baseUrl": "https://openrouter.ai/api/v1",
+  "apiKey": "sk-or-v1-PASTE_YOUR_OPENROUTER_API_KEY_HERE",
+  "sttModel": "google/gemini-2.5-flash",
+  "chatModel": "google/gemini-2.5-flash",
+  "sttLanguage": "id",
+  "appTitle": "XRFixIt - Miha Assistant",
+  "httpReferer": "https://xrfixit.local"
+}

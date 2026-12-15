@@ -81,6 +81,8 @@ crashlytics-build.properties
 # Local API secrets (never commit real keys)
 /Assets/StreamingAssets/sumopod_config.json
 /Assets/StreamingAssets/sumopod_config.json.meta
+/Assets/StreamingAssets/openrouter_config.json
+/Assets/StreamingAssets/openrouter_config.json.meta
 
 # Local device configuration (contains headset serial number & hardware snapshot)
 /config.json

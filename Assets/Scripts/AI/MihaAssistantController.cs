@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
@@ -19,8 +20,16 @@ namespace XRFixIt.AI
         Speaking
     }
 
+    public enum MicActivationMode
+    {
+        PushToTalk,
+        Toggle
+    }
+
     /// <summary>
-    /// Voice assistant and local mission guide grounded in live laptop state.
+    /// Voice assistant (STT + LLM via OpenRouter) and local mission guide grounded in live game state.
+    /// Supports both non-VR (keyboard) and VR (XR controller) open-mic interaction.
+    /// Strictly answers questions related to completing the game (next steps, item locations, controls, progress).
     /// </summary>
     [DisallowMultipleComponent]
     public class MihaAssistantController : MonoBehaviour
@@ -35,12 +44,16 @@ namespace XRFixIt.AI
         [SerializeField] private AudioSource voiceAudioSource;
         [SerializeField] private TMP_Text subtitleLabel;
 
-        [Header("Input")]
+        [Header("Input & Microphone")]
+        [SerializeField] private MicActivationMode micActivationMode = MicActivationMode.PushToTalk;
         [SerializeField] private Key desktopPushToTalkKey = Key.V;
         [SerializeField] private UnityEngine.XR.InputDeviceCharacteristics xrPttHand = UnityEngine.XR.InputDeviceCharacteristics.Left;
         [SerializeField] private int micSampleRate = 16000;
         [SerializeField] private int maxRecordSeconds = 15;
         [SerializeField] private float minRecordSeconds = 0.25f;
+        [SerializeField] private float minVoiceRmsThreshold = 0.005f;
+        [SerializeField] private float vrMicHapticAmplitude = 0.25f;
+        [SerializeField] private float vrMicHapticDuration = 0.06f;
 
         [Header("Behavior & UI")]
         [SerializeField] private bool lookAtUser = true;
@@ -54,24 +67,26 @@ namespace XRFixIt.AI
         [SerializeField] private float laptopClearanceRadius = 0.38f;
         [SerializeField] private Vector3 subtitleOffsetMeters = new Vector3(0.045f, 0.145f, 0f);
         [SerializeField] private int maxHistoryTurns = 6;
-        [SerializeField] private bool enableTts = true;
-        [Tooltip("Optional HTTPS gateway base URL, including /v1 when required. Never include credentials.")]
-        [SerializeField] private string deepSeekBackendUrl;
+        [SerializeField] private float minAnswerDisplaySeconds = 5f;
+        [SerializeField] private float maxAnswerDisplaySeconds = 12f;
 
         [Header("Prompt")]
-        [TextArea(3, 6)]
+        [TextArea(4, 8)]
         [SerializeField] private string systemPersona =
-            "Kamu adalah Miha, asisten robot melayang yang ramah dan ahli teknisi laptop Lenovo LOQ 15IRX9 di ruang kosan VR. " +
-            "Jawablah dalam bahasa Indonesia yang ringkas, jelas, dan langsung membantu user memperbaiki atau membongkar laptop di meja. " +
-            "Maksimal 2-3 kalimat per jawaban agar nyaman didengar lewat suara.";
+            "Kamu adalah Miha, asisten robot melayang yang ramah dan ahli teknisi laptop Lenovo LOQ 15IRX9 di dalam game servis laptop VR ini. " +
+            "Jawablah dalam bahasa Indonesia yang ringkas, jelas, dan langsung membantu pemain menyelesaikan game (maksimal 2-3 kalimat pendek). " +
+            "BATASAN KETAT: Kamu HANYA boleh menjawab pertanyaan yang berkaitan dengan penyelesaian game ini, seperti langkah selanjutnya, " +
+            "posisi barang/alat/komponen di ruangan, urutan bongkar pasang laptop, status misi, atau cara kontrol game. " +
+            "Jika pemain bertanya di luar topik game (misalnya pengetahuan umum, matematika, cuaca, coding, berita, atau obrolan bebas yang tidak terkait misi), " +
+            "tolak dengan sopan dalam 1 kalimat singkat dan arahkan kembali ke misi perbaikan laptop yang sedang berjalan.";
 
-        private readonly List<SumopodChatMessage> history = new List<SumopodChatMessage>();
-        private SumopodConfigData config;
+        private readonly List<OpenRouterChatMessage> history = new List<OpenRouterChatMessage>();
+        private OpenRouterConfigData config;
         private AudioClip recordingClip;
-        private AudioClip generatedVoiceClip;
         private string activeMicDevice;
         private float recordStartTime;
-        private bool wasPttPressed;
+        private float nextRecordingUiRefresh;
+        private bool wasMicButtonPressed;
         private Coroutine activeTurnRoutine;
         private WorldTextPanel speechBubble;
         private RectTransform targetMarker;
@@ -83,6 +98,7 @@ namespace XRFixIt.AI
         private bool hasFollowAnchor;
         private readonly RaycastHit[] obstacleHits = new RaycastHit[12];
         private readonly Collider[] overlapColliders = new Collider[16];
+        private readonly float[] micMeterBuffer = new float[256];
         private SphereCollider clearanceProbe;
         private float guidanceUntil;
         private bool guidancePending;
@@ -91,6 +107,15 @@ namespace XRFixIt.AI
         private bool storyPaused;
 
         public MihaAssistantState State { get; private set; } = MihaAssistantState.Idle;
+
+        /// <summary>True when OpenRouter API key is loaded and ready for STT + LLM calls.</summary>
+        public bool IsAiConfigured => config != null && config.CanMakeRequests;
+
+        /// <summary>Raised when speech-to-text produces a non-empty user transcript.</summary>
+        public event Action<string> OnTranscriptReceived;
+
+        /// <summary>Raised when OpenRouter LLM returns an answer from Miha.</summary>
+        public event Action<string> OnAnswerReceived;
 
         private void Awake()
         {
@@ -155,11 +180,10 @@ namespace XRFixIt.AI
         {
             if (activeTurnRoutine != null) StopCoroutine(activeTurnRoutine);
             activeTurnRoutine = null;
-            if (activeMicDevice != null) Microphone.End(activeMicDevice);
+            if (!string.IsNullOrEmpty(activeMicDevice)) Microphone.End(activeMicDevice);
             activeMicDevice = null;
             if (recordingClip != null) Destroy(recordingClip);
             recordingClip = null;
-            ClearVoiceClip();
             State = MihaAssistantState.Idle;
         }
 
@@ -180,7 +204,7 @@ namespace XRFixIt.AI
                     storyPaused = true;
                 }
                 // A button held across dialogue must be released before starting a new recording.
-                wasPttPressed = IsPushToTalkPressed();
+                wasMicButtonPressed = IsMicButtonPressed();
                 if (lookAtUser) UpdateLookAtUser();
                 return;
             }
@@ -204,7 +228,8 @@ namespace XRFixIt.AI
                 UpdateLookAtUser();
             }
 
-            HandlePushToTalkInput();
+            HandleMicInput();
+            UpdateActiveRecordingStatus();
         }
 
         private void LateUpdate()
@@ -397,7 +422,7 @@ namespace XRFixIt.AI
 
         private IEnumerator InitializeRoutine()
         {
-            yield return SumopodConfigLoader.LoadAsync(loaded => config = loaded, deepSeekBackendUrl);
+            yield return OpenRouterConfigLoader.LoadAsync(loaded => config = loaded);
 
 #if UNITY_ANDROID && !UNITY_EDITOR
             if (!UnityEngine.Android.Permission.HasUserAuthorizedPermission(UnityEngine.Android.Permission.Microphone))
@@ -406,7 +431,10 @@ namespace XRFixIt.AI
             }
 #endif
 
-            if (CanUseAssistant && string.IsNullOrEmpty(subtitleText)) SetSubtitle(BuildIdleHint());
+            if (CanUseAssistant && (string.IsNullOrEmpty(subtitleText) || State == MihaAssistantState.Idle))
+            {
+                SetSubtitle(BuildIdleHint());
+            }
         }
 
         private bool CanUseAssistant =>
@@ -423,37 +451,94 @@ namespace XRFixIt.AI
         /// <summary>Sends a text question directly to Miha (useful for UI buttons or desktop testing).</summary>
         public void AskQuestion(string question)
         {
-            if (!CanUseAssistant || string.IsNullOrWhiteSpace(question) || State != MihaAssistantState.Idle) return;
-            if (config == null || !config.CanMakeRequests)
+            if (!CanUseAssistant || string.IsNullOrWhiteSpace(question)) return;
+            if (State == MihaAssistantState.Thinking || State == MihaAssistantState.Listening) return;
+
+            if (State == MihaAssistantState.Speaking)
             {
-                ShowMissionGuidance();
+                CancelVoiceTurn();
+            }
+
+            if (!IsAiConfigured)
+            {
+                ShowUnconfiguredMessage();
                 return;
             }
+
             activeTurnRoutine = StartCoroutine(ProcessTextTurnRoutine(question.Trim()));
         }
 
-        // ---------------------------------------------------------------- push-to-talk input
-
-        private void HandlePushToTalkInput()
+        /// <summary>Toggles microphone recording on/off (usable from UI buttons or VR interactables).</summary>
+        public void ToggleMicrophone()
         {
-            bool pttPressed = IsPushToTalkPressed();
+            if (!CanUseAssistant || State == MihaAssistantState.Thinking) return;
 
-            if (pttPressed && !wasPttPressed)
-            {
-                BeginListening();
-            }
-            else if (!pttPressed && wasPttPressed && State == MihaAssistantState.Listening)
+            if (State == MihaAssistantState.Listening)
             {
                 FinishListeningAndProcess();
             }
-
-            wasPttPressed = pttPressed;
+            else
+            {
+                BeginListening();
+            }
         }
 
-        private bool IsPushToTalkPressed()
+        /// <summary>Starts microphone recording immediately.</summary>
+        public void StartListening()
+        {
+            if (!CanUseAssistant || State == MihaAssistantState.Thinking || State == MihaAssistantState.Listening) return;
+            BeginListening();
+        }
+
+        /// <summary>Stops microphone recording and sends audio to OpenRouter STT + LLM.</summary>
+        public void StopListeningAndProcess()
+        {
+            if (State == MihaAssistantState.Listening)
+            {
+                FinishListeningAndProcess();
+            }
+        }
+
+        // ---------------------------------------------------------------- open-mic input (non-VR & VR)
+
+        private void HandleMicInput()
+        {
+            bool pressed = IsMicButtonPressed();
+            bool risingEdge = pressed && !wasMicButtonPressed;
+            bool fallingEdge = !pressed && wasMicButtonPressed;
+            wasMicButtonPressed = pressed;
+
+            if (micActivationMode == MicActivationMode.Toggle)
+            {
+                if (risingEdge)
+                {
+                    if (State == MihaAssistantState.Listening)
+                    {
+                        FinishListeningAndProcess();
+                    }
+                    else if (State == MihaAssistantState.Idle || State == MihaAssistantState.Speaking)
+                    {
+                        BeginListening();
+                    }
+                }
+                return;
+            }
+
+            // Default: Push-to-Talk (hold V on desktop / hold Y on Left VR controller)
+            if (risingEdge && (State == MihaAssistantState.Idle || State == MihaAssistantState.Speaking))
+            {
+                BeginListening();
+            }
+            else if (fallingEdge && State == MihaAssistantState.Listening)
+            {
+                FinishListeningAndProcess();
+            }
+        }
+
+        private bool IsMicButtonPressed()
         {
             Keyboard kb = Keyboard.current;
-            if (kb != null && kb[desktopPushToTalkKey].isPressed)
+            if (kb != null && desktopPushToTalkKey != Key.None && kb[desktopPushToTalkKey].isPressed)
             {
                 return true;
             }
@@ -474,13 +559,35 @@ namespace XRFixIt.AI
             return false;
         }
 
+        private void SendXrMicHaptic(float amplitude, float duration)
+        {
+            if (!DesktopFallbackLocomotion.IsXRDisplayActive()) return;
+
+            XrControllers.Clear();
+            UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(
+                UnityEngine.XR.InputDeviceCharacteristics.Controller | xrPttHand,
+                XrControllers);
+
+            for (int i = 0; i < XrControllers.Count; i++)
+            {
+                if (XrControllers[i].TryGetHapticCapabilities(out UnityEngine.XR.HapticCapabilities caps) && caps.supportsImpulse)
+                {
+                    XrControllers[i].SendHapticImpulse(0u, amplitude, duration);
+                }
+            }
+        }
+
         private void BeginListening()
         {
+            if (State == MihaAssistantState.Speaking)
+            {
+                CancelVoiceTurn();
+            }
             if (State != MihaAssistantState.Idle) return;
 
-            if (config == null || !config.CanMakeRequests)
+            if (!IsAiConfigured)
             {
-                ShowMissionGuidance();
+                ShowUnconfiguredMessage();
                 return;
             }
 
@@ -488,56 +595,149 @@ namespace XRFixIt.AI
             if (!UnityEngine.Android.Permission.HasUserAuthorizedPermission(UnityEngine.Android.Permission.Microphone))
             {
                 UnityEngine.Android.Permission.RequestUserPermission(UnityEngine.Android.Permission.Microphone);
-                ShowMissionGuidance();
+                SetSubtitle("Izinkan akses mikrofon dulu di headset, lalu coba lagi.");
                 return;
             }
 #endif
             if (Microphone.devices == null || Microphone.devices.Length == 0)
             {
-                Debug.LogWarning("[MihaAssistant] Mikrofon tidak ditemukan. Memakai petunjuk misi.");
-                RequestSpokenGuidance();
+                Debug.LogWarning("[MihaAssistant] Mikrofon tidak ditemukan. Menampilkan petunjuk misi lokal.");
+                ShowMissionGuidance();
                 return;
             }
 
             ClearGuidance();
             activeMicDevice = Microphone.devices[0];
-            recordingClip = Microphone.Start(activeMicDevice, false, Mathf.Max(2, maxRecordSeconds), micSampleRate);
+            int recordLimit = Mathf.Max(2, maxRecordSeconds);
+            recordingClip = Microphone.Start(activeMicDevice, false, recordLimit, micSampleRate);
             if (recordingClip == null)
             {
                 activeMicDevice = null;
-                RequestSpokenGuidance();
+                Debug.LogWarning("[MihaAssistant] Gagal memulai rekaman mikrofon.");
+                ShowMissionGuidance();
                 return;
             }
+
             recordStartTime = Time.unscaledTime;
+            nextRecordingUiRefresh = 0f;
             State = MihaAssistantState.Listening;
-            SetSubtitle("Mendengarkan... (lepas tombol untuk kirim)");
+            SendXrMicHaptic(vrMicHapticAmplitude, vrMicHapticDuration);
+            SetSubtitle(BuildRecordingPrompt(0f, 0f));
+        }
+
+        private void UpdateActiveRecordingStatus()
+        {
+            if (State != MihaAssistantState.Listening) return;
+
+            float elapsed = Time.unscaledTime - recordStartTime;
+            int limit = Mathf.Max(2, maxRecordSeconds);
+            if (elapsed >= limit)
+            {
+                FinishListeningAndProcess();
+                return;
+            }
+
+            if (Time.unscaledTime >= nextRecordingUiRefresh)
+            {
+                nextRecordingUiRefresh = Time.unscaledTime + 0.12f;
+                float level = SampleLiveMicLevel();
+                SetSubtitle(BuildRecordingPrompt(elapsed, level));
+            }
+        }
+
+        private float SampleLiveMicLevel()
+        {
+            if (recordingClip == null || string.IsNullOrEmpty(activeMicDevice)) return 0f;
+            int pos = Microphone.GetPosition(activeMicDevice);
+            int start = pos - micMeterBuffer.Length;
+            if (start < 0 || start + micMeterBuffer.Length > recordingClip.samples) return 0f;
+
+            recordingClip.GetData(micMeterBuffer, start);
+            float sumSq = 0f;
+            for (int i = 0; i < micMeterBuffer.Length; i++)
+            {
+                sumSq += micMeterBuffer[i] * micMeterBuffer[i];
+            }
+            return Mathf.Sqrt(sumSq / micMeterBuffer.Length);
+        }
+
+        private string BuildRecordingPrompt(float elapsedSeconds, float rmsLevel)
+        {
+            int bars = Mathf.Clamp(Mathf.RoundToInt(rmsLevel * 30f), 0, 5);
+            string meter = new string('|', bars) + new string('.', 5 - bars);
+            string button = GetActiveMicButtonLabel();
+            string actionHint = micActivationMode == MicActivationMode.Toggle
+                ? $"Tekan [{button}] lagi untuk kirim"
+                : $"Lepas [{button}] untuk kirim";
+            return $"Merekam suara [{meter}] {elapsedSeconds:0.0}s\n{actionHint}";
         }
 
         private void FinishListeningAndProcess()
         {
-            int samplePos = Microphone.GetPosition(activeMicDevice);
-            if (samplePos <= 0 && recordingClip != null && Time.unscaledTime - recordStartTime >= recordingClip.length)
-                samplePos = recordingClip.samples;
-            Microphone.End(activeMicDevice);
-            activeMicDevice = null;
+            if (State != MihaAssistantState.Listening) return;
 
+            string device = activeMicDevice;
+            int samplePos = !string.IsNullOrEmpty(device) ? Microphone.GetPosition(device) : 0;
             float duration = Time.unscaledTime - recordStartTime;
-            byte[] wavBytes = recordingClip != null && duration >= minRecordSeconds && samplePos > 0
-                ? WavUtility.FromAudioClip(recordingClip, samplePos)
-                : null;
-            if (recordingClip != null) Destroy(recordingClip);
+            if (samplePos <= 0 && recordingClip != null && duration >= recordingClip.length)
+            {
+                samplePos = recordingClip.samples;
+            }
+
+            if (!string.IsNullOrEmpty(device))
+            {
+                Microphone.End(device);
+            }
+            activeMicDevice = null;
+            SendXrMicHaptic(vrMicHapticAmplitude * 0.6f, vrMicHapticDuration * 0.7f);
+
+            AudioClip finishedClip = recordingClip;
             recordingClip = null;
-            if (wavBytes == null)
+
+            // Quick tap in Push-to-Talk mode shows local mission guidance.
+            if (finishedClip == null || duration < minRecordSeconds || samplePos <= 0)
+            {
+                if (finishedClip != null) Destroy(finishedClip);
+                State = MihaAssistantState.Idle;
+                ShowMissionGuidance();
+                return;
+            }
+
+            bool audible = HasAudibleSpeech(finishedClip, samplePos, minVoiceRmsThreshold);
+            byte[] wavBytes = audible ? WavUtility.FromAudioClip(finishedClip, samplePos) : null;
+            Destroy(finishedClip);
+
+            if (!audible || wavBytes == null || wavBytes.Length == 0)
             {
                 State = MihaAssistantState.Idle;
-                RequestSpokenGuidance();
+                activeTurnRoutine = StartCoroutine(ShowTemporaryMessageRoutine(
+                    "Miha: Suara tidak terdeteksi. Pastikan mikrofon aktif lalu coba lagi.", 3.5f));
                 return;
             }
 
             activeTurnRoutine = StartCoroutine(ProcessVoiceTurnRoutine(wavBytes));
         }
 
-        // ---------------------------------------------------------------- STT -> LLM -> TTS pipeline
+        private static bool HasAudibleSpeech(AudioClip clip, int sampleCount, float rmsThreshold)
+        {
+            if (clip == null || sampleCount <= 0) return false;
+            int channels = Mathf.Max(1, clip.channels);
+            int totalSamples = Mathf.Min(sampleCount, clip.samples) * channels;
+            if (totalSamples <= 0) return false;
+
+            float[] samples = new float[totalSamples];
+            clip.GetData(samples, 0);
+
+            double sumSq = 0.0;
+            for (int i = 0; i < samples.Length; i++)
+            {
+                sumSq += samples[i] * samples[i];
+            }
+            float rms = Mathf.Sqrt((float)(sumSq / samples.Length));
+            return rms >= rmsThreshold;
+        }
+
+        // ---------------------------------------------------------------- STT -> OpenRouter LLM -> Display pipeline
 
         private IEnumerator ProcessVoiceTurnRoutine(byte[] wavBytes)
         {
@@ -546,7 +746,7 @@ namespace XRFixIt.AI
 
             string transcript = null;
             string sttError = null;
-            yield return SumopodClient.TranscribeAsync(
+            yield return OpenRouterClient.TranscribeAsync(
                 config,
                 wavBytes,
                 text => transcript = text,
@@ -554,8 +754,8 @@ namespace XRFixIt.AI
 
             if (!string.IsNullOrEmpty(sttError))
             {
-                State = MihaAssistantState.Idle;
                 Debug.LogWarning($"[MihaAssistant] {sttError}");
+                State = MihaAssistantState.Idle;
                 ShowMissionGuidance();
                 activeTurnRoutine = null;
                 yield break;
@@ -563,12 +763,11 @@ namespace XRFixIt.AI
 
             if (string.IsNullOrWhiteSpace(transcript))
             {
-                State = MihaAssistantState.Idle;
-                SetSubtitle("Miha: Suara kurang jelas, coba ulangi.");
-                activeTurnRoutine = null;
+                yield return ShowTemporaryMessageRoutine("Miha: Suara kurang jelas, coba ulangi.", 3.5f);
                 yield break;
             }
 
+            OnTranscriptReceived?.Invoke(transcript);
             yield return ProcessTextTurnRoutine(transcript);
         }
 
@@ -577,11 +776,11 @@ namespace XRFixIt.AI
             State = MihaAssistantState.Thinking;
             SetSubtitle($"Kamu: \"{userText}\"\nMiha sedang berpikir...");
 
-            List<SumopodChatMessage> requestMessages = BuildMessagesForTurn(userText);
+            List<OpenRouterChatMessage> requestMessages = BuildMessagesForTurn(userText);
             string assistantReply = null;
             string llmError = null;
 
-            yield return SumopodClient.ChatCompletionAsync(
+            yield return OpenRouterClient.ChatCompletionAsync(
                 config,
                 requestMessages,
                 reply => assistantReply = reply,
@@ -589,68 +788,55 @@ namespace XRFixIt.AI
 
             if (!string.IsNullOrEmpty(llmError) || string.IsNullOrWhiteSpace(assistantReply))
             {
+                Debug.LogWarning($"[MihaAssistant] {llmError ?? "Respons kosong dari OpenRouter"}");
                 State = MihaAssistantState.Idle;
-                Debug.LogWarning($"[MihaAssistant] {llmError ?? "Respons kosong"}");
                 ShowMissionGuidance();
                 activeTurnRoutine = null;
                 yield break;
             }
 
             AppendHistory(userText, assistantReply);
+            OnAnswerReceived?.Invoke(assistantReply);
+
             State = MihaAssistantState.Speaking;
-            SetSubtitle(assistantReply);
+            SetSubtitle($"Miha: {assistantReply}");
 
-            if (enableTts)
-            {
-                AudioClip ttsClip = null;
-                string ttsError = null;
-                yield return SumopodClient.TextToSpeechAsync(
-                    config,
-                    assistantReply,
-                    clip => ttsClip = clip,
-                    err => ttsError = err);
-
-                if (ttsClip != null && voiceAudioSource != null)
-                {
-                    State = MihaAssistantState.Speaking;
-                    SetSubtitle(assistantReply);
-                    generatedVoiceClip = ttsClip;
-                    voiceAudioSource.clip = ttsClip;
-                    voiceAudioSource.Play();
-
-                    while (voiceAudioSource != null && voiceAudioSource.isPlaying && State == MihaAssistantState.Speaking)
-                    {
-                        yield return null;
-                    }
-                    ClearVoiceClip();
-                }
-                else
-                {
-                    if (ttsClip != null) Destroy(ttsClip);
-                    if (!string.IsNullOrEmpty(ttsError))
-                    {
-                        Debug.LogWarning($"[MihaAssistant] TTS fallback ke teks saja: {ttsError}");
-                    }
-                    SetSubtitle(assistantReply);
-                    yield return new WaitForSecondsRealtime(4f);
-                }
-            }
-            else
-            {
-                SetSubtitle(assistantReply);
-                yield return new WaitForSecondsRealtime(4f);
-            }
+            float displaySeconds = Mathf.Clamp(
+                assistantReply.Length * 0.065f,
+                minAnswerDisplaySeconds,
+                maxAnswerDisplaySeconds);
+            yield return new WaitForSecondsRealtime(displaySeconds);
 
             State = MihaAssistantState.Idle;
             SetSubtitle(BuildIdleHint());
             activeTurnRoutine = null;
         }
 
-        private List<SumopodChatMessage> BuildMessagesForTurn(string userText)
+        private IEnumerator ShowTemporaryMessageRoutine(string message, float seconds)
+        {
+            State = MihaAssistantState.Speaking;
+            SetSubtitle(message);
+            yield return new WaitForSecondsRealtime(seconds);
+            State = MihaAssistantState.Idle;
+            SetSubtitle(BuildIdleHint());
+            activeTurnRoutine = null;
+        }
+
+        private void ShowUnconfiguredMessage()
+        {
+            ShowMissionGuidance();
+            Debug.LogWarning(
+                $"[MihaAssistant] OpenRouter API key belum diisi. " +
+                $"Taruh API key Anda di Assets/StreamingAssets/{OpenRouterConfigLoader.ConfigFileName}.");
+        }
+
+        private List<OpenRouterChatMessage> BuildMessagesForTurn(string userText)
         {
             if (disassemblyManager == null) disassemblyManager = FindAnyObjectByType<LaptopDisassemblyManager>();
             if (missionManager == null) missionManager = FindAnyObjectByType<MissionManager>();
+            if (story == null) story = FindAnyObjectByType<StorySequenceController>();
 
+            string storyContext = BuildStoryPhaseContext();
             string missionContext = missionManager != null
                 ? missionManager.GetMissionSummaryForAssistant()
                 : "Konteks misi tidak tersedia.";
@@ -660,13 +846,32 @@ namespace XRFixIt.AI
             string cabinetContext = missionManager != null
                 ? missionManager.GetCabinetContextForAssistant()
                 : "Konteks lemari tidak tersedia.";
+            string roomLayoutContext =
+                "Meja kerja berada di depan kursi; laptop Lenovo LOQ 15IRX9 ada di tengah meja kerja. " +
+                "Obeng dan wadah sekrup berada di atas meja kerja di samping laptop. " +
+                "Lemari stok komponen berpintu dua berada di sebelah kiri meja kerja (Rak Atas = Pasta Termal CPU, Rak Tengah = Modul RAM baru, Rak Bawah = Baterai laptop baru). " +
+                "Pintu masuk klien berada di sisi ruangan untuk menerima klien saat ada ketukan pintu. " +
+                $"Kontrol saat ini ({(DesktopFallbackLocomotion.IsXRDisplayActive() ? "Mode VR" : "Mode Non-VR Desktop")}): " +
+                (DesktopFallbackLocomotion.IsXRDisplayActive()
+                    ? "Gunakan Trigger/Grip untuk interaksi, X di controller kiri untuk duduk/berdiri di kursi, Y di controller kiri untuk bicara ke Miha."
+                    : $"Klik kiri untuk interaksi/bongkar pasang, F untuk duduk/berdiri di kursi, K atau klik pintu untuk buka pintu, {desktopPushToTalkKey} untuk bicara ke Miha.");
 
-            string fullSystem = $"{systemPersona}\nUtamakan langkah misi, lemari stok komponen, dan urutan komponen di bawah. " +
-                "Jawab dalam 1–2 kalimat pendek dan sarankan satu tindakan saja. Jika lokasi belum diketahui, katakan demikian. " +
-                $"\n\n[Misi Aktif]\n{missionContext}\n\n[Status Laptop Saat Ini]\n{laptopContext}\n\n[Status Lemari & Stok Komponen]\n{cabinetContext}";
-            List<SumopodChatMessage> messages = new List<SumopodChatMessage>
+            string fullSystem =
+                $"{systemPersona}\n\n" +
+                "[Aturan Jawaban]\n" +
+                "1. Jawab HANYA berdasarkan konteks game di bawah (langkah misi berikutnya, lokasi barang/alat/komponen, urutan bongkar pasang, atau kontrol game).\n" +
+                "2. Jika pertanyaan pemain TIDAK berkaitan dengan penyelesaian game ini, tolak dengan sopan dalam 1 kalimat singkat dan tawarkan bantuan untuk langkah misi saat ini.\n" +
+                "3. Jawab singkat (1-3 kalimat), jelas, dan langsung mengarahkan tindakan berikutnya.\n" +
+                "4. Jangan mengarang barang atau lokasi yang tidak ada di konteks.\n\n" +
+                $"[Fase Cerita Saat Ini]\n{storyContext}\n\n" +
+                $"[Misi Aktif]\n{missionContext}\n\n" +
+                $"[Status Laptop Saat Ini]\n{laptopContext}\n\n" +
+                $"[Status Lemari & Stok Komponen]\n{cabinetContext}\n\n" +
+                $"[Posisi Barang & Kontrol Ruangan]\n{roomLayoutContext}";
+
+            List<OpenRouterChatMessage> messages = new List<OpenRouterChatMessage>
             {
-                new SumopodChatMessage("system", fullSystem)
+                new OpenRouterChatMessage("system", fullSystem)
             };
 
             for (int i = 0; i < history.Count; i++)
@@ -674,14 +879,30 @@ namespace XRFixIt.AI
                 messages.Add(history[i]);
             }
 
-            messages.Add(new SumopodChatMessage("user", userText));
+            messages.Add(new OpenRouterChatMessage("user", userText));
             return messages;
+        }
+
+        private string BuildStoryPhaseContext()
+        {
+            if (story == null) return "Mode bebas memperbaiki laptop di meja kerja.";
+
+            return story.CurrentPhase switch
+            {
+                StoryPhase.WakeUp => "Fase WakeUp: Baru bangun tidur, tunggu intro selesai.",
+                StoryPhase.WaitingForDoor => "Fase WaitingForDoor: Ada klien mengetuk pintu. Pemain harus menuju dan membuka pintu untuk menerima keluhan laptop klien.",
+                StoryPhase.ClientComplaint => "Fase ClientComplaint: Klien sedang menyampaikan keluhan laptopnya.",
+                StoryPhase.WaitingAtDesk => "Fase WaitingAtDesk: Klien sudah memberi tugas. Pemain harus duduk di kursi depan meja kerja untuk mulai memperbaiki laptop.",
+                StoryPhase.Working => "Fase Working: Pemain sedang mengerjakan perbaikan laptop di meja kerja.",
+                StoryPhase.Completed => "Fase Completed: Misi perbaikan selesai. Pemain dapat memilih 'Ambil Misi Baru' untuk menerima klien berikutnya.",
+                _ => "Status cerita tidak diketahui."
+            };
         }
 
         private void AppendHistory(string userText, string assistantReply)
         {
-            history.Add(new SumopodChatMessage("user", userText));
-            history.Add(new SumopodChatMessage("assistant", assistantReply));
+            history.Add(new OpenRouterChatMessage("user", userText));
+            history.Add(new OpenRouterChatMessage("assistant", assistantReply));
 
             int maxMessages = Mathf.Max(2, maxHistoryTurns * 2);
             while (history.Count > maxMessages)
@@ -729,7 +950,7 @@ namespace XRFixIt.AI
         private void EnsureSubtitleLabel()
         {
             if (subtitleLabel != null) return;
-            speechBubble = new WorldTextPanel(transform, "Miha Speech Bubble", 390f, true);
+            speechBubble = new WorldTextPanel(transform, "Miha Speech Bubble", 440f, true, 280f);
         }
 
         private void SetSubtitle(string text)
@@ -742,6 +963,12 @@ namespace XRFixIt.AI
             }
         }
 
+        private string GetActiveMicButtonLabel()
+        {
+            string xrButton = xrPttHand == UnityEngine.XR.InputDeviceCharacteristics.Right ? "B" : "Y";
+            return DesktopFallbackLocomotion.IsXRDisplayActive() ? xrButton : desktopPushToTalkKey.ToString();
+        }
+
         private string BuildIdleHint()
         {
             if (missionManager != null && missionManager.Status == MissionStatus.Completed)
@@ -751,52 +978,15 @@ namespace XRFixIt.AI
                     : "Misi selesai! Pilih Ambil Misi Baru untuk kasus berikutnya.";
             }
 
-            bool voiceAvailable = config != null && config.CanMakeRequests;
-            string xrButton = xrPttHand == UnityEngine.XR.InputDeviceCharacteristics.Right ? "B" : "Y";
-            string button = DesktopFallbackLocomotion.IsXRDisplayActive() ? xrButton : desktopPushToTalkKey.ToString();
-            return voiceAvailable ? $"[{button}] Petunjuk · Tahan untuk bicara" : $"[{button}] Petunjuk Miha";
-        }
-
-        private void RequestSpokenGuidance()
-        {
-            ShowMissionGuidance();
-            if (config != null && config.CanMakeRequests && enableTts &&
-                missionManager != null && missionManager.Status == MissionStatus.InProgress)
+            string button = GetActiveMicButtonLabel();
+            if (IsAiConfigured)
             {
-                activeTurnRoutine = StartCoroutine(SpeakCurrentGuidance(subtitleText));
-            }
-        }
-
-        private bool HasActiveGuidanceMarker => guidanceTarget != null || customGuidanceWorldPos.HasValue;
-
-        private IEnumerator SpeakCurrentGuidance(string text)
-        {
-            State = MihaAssistantState.Thinking;
-            if (HasActiveGuidanceMarker) guidanceUntil = float.PositiveInfinity;
-            AudioClip clip = null;
-            yield return SumopodClient.TextToSpeechAsync(config, text, result => clip = result,
-                error => Debug.LogWarning($"[MihaAssistant] {error}"));
-
-            // A part may have moved while speech was being prepared.
-            if (clip != null && !guidancePending && voiceAudioSource != null)
-            {
-                State = MihaAssistantState.Speaking;
-                generatedVoiceClip = clip;
-                if (HasActiveGuidanceMarker) guidanceUntil = Time.unscaledTime + clip.length + 1.5f;
-                voiceAudioSource.clip = clip;
-                voiceAudioSource.Play();
-                yield return new WaitWhile(() => voiceAudioSource != null && voiceAudioSource.isPlaying);
-                ClearVoiceClip();
-            }
-            else if (clip != null)
-            {
-                Destroy(clip);
+                return micActivationMode == MicActivationMode.Toggle
+                    ? $"[{button}] Tekan untuk tanya Miha"
+                    : $"[{button}] Tahan untuk tanya Miha · Ketuk untuk petunjuk";
             }
 
-            if (HasActiveGuidanceMarker && float.IsPositiveInfinity(guidanceUntil))
-                guidanceUntil = Time.unscaledTime + 4f;
-            State = MihaAssistantState.Idle;
-            activeTurnRoutine = null;
+            return $"[{button}] Petunjuk Miha (Isi API key OpenRouter untuk suara)";
         }
 
         public void ShowMissionGuidance()
@@ -867,18 +1057,6 @@ namespace XRFixIt.AI
             guidanceTarget = null;
             customGuidanceWorldPos = null;
             if (targetMarker != null) targetMarker.gameObject.SetActive(false);
-        }
-
-        private void ClearVoiceClip()
-        {
-            if (generatedVoiceClip == null) return;
-            if (voiceAudioSource != null && voiceAudioSource.clip == generatedVoiceClip)
-            {
-                voiceAudioSource.Stop();
-                voiceAudioSource.clip = null;
-            }
-            Destroy(generatedVoiceClip);
-            generatedVoiceClip = null;
         }
     }
 }

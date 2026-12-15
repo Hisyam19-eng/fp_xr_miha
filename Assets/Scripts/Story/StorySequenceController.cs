@@ -163,7 +163,10 @@ namespace XRFixIt.Story
         /// <summary>True when Miha assistant is available to talk or guide the player.</summary>
         public bool CanUseAssistant =>
             !isActiveAndEnabled ||
-            ((CurrentPhase == StoryPhase.Working || CurrentPhase == StoryPhase.Completed) &&
+            ((CurrentPhase == StoryPhase.WaitingForDoor ||
+              CurrentPhase == StoryPhase.WaitingAtDesk ||
+              CurrentPhase == StoryPhase.Working ||
+              CurrentPhase == StoryPhase.Completed) &&
              (dialogueManager == null || !dialogueManager.IsPlaying));
 
         /// <summary>True after a mission and its completion dialogue finish so the player can choose a new mission.</summary>
