@@ -41,13 +41,13 @@ namespace XRFixIt.XR
         [Tooltip("Local offset from the laptop origin to the focal center on the laptop surface.")]
         [SerializeField] private Vector3 focusLocalOffset = new Vector3(0f, 0.015f, 0f);
         [Tooltip("Camera height above the laptop surface on Desktop (non-XR).")]
-        [SerializeField] private float desktopInspectHeight = 0.48f;
+        [SerializeField] private float desktopInspectHeight = 0.35f;
         [Tooltip("Small horizontal offset back toward the user on Desktop so LookRotation stays well-defined.")]
-        [SerializeField] private float desktopBackOffset = 0.02f;
+        [SerializeField] private float desktopBackOffset = 0.015f;
         [Tooltip("Eye height above the laptop surface in VR (headset looks straight ahead to view laptop top-down).")]
-        [SerializeField] private float vrInspectHeight = 0.50f;
+        [SerializeField] private float vrInspectHeight = 0.34f;
         [Tooltip("Slight horizontal offset back toward the seat in VR.")]
-        [SerializeField] private float vrBackOffset = 0.03f;
+        [SerializeField] private float vrBackOffset = 0.02f;
         [Tooltip("Tilt XR Origin forward in VR so the user views the laptop from above without looking down.")]
         [SerializeField] private bool tiltXrOriginForErgonomicView = true;
         [SerializeField] private float transitionDuration = 0.45f;

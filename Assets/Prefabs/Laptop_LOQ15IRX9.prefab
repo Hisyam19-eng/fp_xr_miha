@@ -4659,10 +4659,10 @@ MonoBehaviour:
   story: {fileID: 0}
   focusTarget: {fileID: 0}
   focusLocalOffset: {x: 0, y: 0.015, z: 0}
-  desktopInspectHeight: 0.48
-  desktopBackOffset: 0.02
-  vrInspectHeight: 0.5
-  vrBackOffset: 0.03
+  desktopInspectHeight: 0.35
+  desktopBackOffset: 0.015
+  vrInspectHeight: 0.34
+  vrBackOffset: 0.02
   tiltXrOriginForErgonomicView: 1
   transitionDuration: 0.45
   vrLeanRadius: 0.35
