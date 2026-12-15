@@ -29,6 +29,7 @@ namespace XRFixIt.AI
 
         [Header("References")]
         [SerializeField] private LaptopDisassemblyManager disassemblyManager;
+        [SerializeField] private LaptopTopDownInspectController inspectController;
         [SerializeField] private MissionManager missionManager;
         [SerializeField] private XROrigin xrOrigin;
         [SerializeField] private AudioSource voiceAudioSource;
@@ -44,6 +45,13 @@ namespace XRFixIt.AI
         [Header("Behavior & UI")]
         [SerializeField] private bool lookAtUser = true;
         [SerializeField] private float lookTurnSpeed = 4f;
+        [SerializeField] private bool followUserCamera = true;
+        [SerializeField] private float followForwardDistance = 0.88f;
+        [SerializeField] private float followSideOffset = 0.44f;
+        [SerializeField] private float followHeightOffset = -0.02f;
+        [SerializeField] private float followSmoothTime = 0.42f;
+        [SerializeField] private float followDeadzone = 0.22f;
+        [SerializeField] private float laptopClearanceRadius = 0.38f;
         [SerializeField] private Vector3 subtitleOffsetMeters = new Vector3(0.045f, 0.145f, 0f);
         [SerializeField] private int maxHistoryTurns = 6;
         [SerializeField] private bool enableTts = true;
@@ -69,6 +77,10 @@ namespace XRFixIt.AI
         private RectTransform targetMarker;
         private LaptopDisassemblyPart guidanceTarget;
         private Vector3 homePosition;
+        private Vector3 followAnchorPosition;
+        private Vector3 followVelocity;
+        private bool hasFollowAnchor;
+        private readonly RaycastHit[] obstacleHits = new RaycastHit[12];
         private float guidanceUntil;
         private bool guidancePending;
         private string subtitleText;
@@ -80,13 +92,16 @@ namespace XRFixIt.AI
         private void Awake()
         {
             if (disassemblyManager == null) disassemblyManager = FindAnyObjectByType<LaptopDisassemblyManager>();
+            if (inspectController == null) inspectController = FindAnyObjectByType<LaptopTopDownInspectController>();
             if (missionManager == null) missionManager = FindAnyObjectByType<MissionManager>();
             if (xrOrigin == null) xrOrigin = FindAnyObjectByType<XROrigin>();
-            story = FindFirstObjectByType<StorySequenceController>();
+            story = FindAnyObjectByType<StorySequenceController>();
 
             EnsureAudioSource();
             EnsureSubtitleLabel();
             homePosition = transform.position;
+            followAnchorPosition = homePosition;
+            hasFollowAnchor = true;
         }
 
         private void OnEnable()
@@ -177,26 +192,127 @@ namespace XRFixIt.AI
                 if (State == MihaAssistantState.Idle) SetSubtitle(BuildIdleHint());
             }
 
-            Vector3 cameraRight = camera != null ? camera.transform.right : Vector3.right;
-            Vector3 lateral = Vector3.ProjectOnPlane(cameraRight, Vector3.up).normalized;
-            if (guidanceTarget != null && Vector3.Dot(homePosition - guidanceTarget.WorldCenter, lateral) < 0f)
-                lateral = -lateral;
+            bool inspectingLaptop = inspectController != null && inspectController.IsActive;
+            Vector3 destination = ComputeDynamicDestination(camera, inspectingLaptop);
+            float smooth = inspectingLaptop ? 0.24f : followSmoothTime;
+            Vector3 bob = Vector3.up * (Mathf.Sin(Time.time * 2.2f) * 0.012f);
+            transform.position = Vector3.SmoothDamp(transform.position, destination + bob, ref followVelocity, smooth, 2.2f);
 
-            Vector3 destination = guidanceTarget != null
-                ? guidanceTarget.WorldCenter + lateral * 0.20f + Vector3.up * 0.18f
-                : homePosition;
-            transform.position = Vector3.MoveTowards(transform.position, destination, 0.70f * Time.deltaTime);
-            Vector3 bubbleOffset = cameraRight * subtitleOffsetMeters.x + Vector3.up * subtitleOffsetMeters.y;
-            if (camera != null) bubbleOffset += camera.transform.forward * subtitleOffsetMeters.z;
-            speechBubble?.Place(transform.position + bubbleOffset, camera, 0.00066f);
+            UpdateSpeechBubblePlacement(camera, inspectingLaptop);
 
             if (guidanceTarget != null && camera != null)
             {
                 Vector3 center = guidanceTarget.WorldCenter + Vector3.up * 0.028f;
                 Vector3 view = center - camera.transform.position;
                 if (view.sqrMagnitude > 0.001f)
-                    targetMarker.SetPositionAndRotation(center, Quaternion.LookRotation(view, Vector3.up));
+                {
+                    Vector3 markerUp = inspectingLaptop ? inspectController.InspectForward : Vector3.up;
+                    targetMarker.SetPositionAndRotation(center, Quaternion.LookRotation(view, markerUp));
+                }
             }
+        }
+
+        private Vector3 ComputeDynamicDestination(Camera camera, bool inspectingLaptop)
+        {
+            // During top-down laptop inspect, park Miha cleanly to the right-far side of the desk so Miha never blocks the laptop or tray.
+            if (inspectingLaptop)
+            {
+                Vector3 deskForward = inspectController.InspectForward;
+                if (deskForward.sqrMagnitude < 0.001f) deskForward = Vector3.left;
+                Vector3 deskRight = Vector3.Cross(Vector3.up, deskForward).normalized;
+                Vector3 parked = inspectController.FocusWorldPosition
+                    + deskRight * 0.36f
+                    + deskForward * 0.14f
+                    + Vector3.up * 0.14f;
+                followAnchorPosition = parked;
+                hasFollowAnchor = true;
+                return parked;
+            }
+
+            if (!followUserCamera || camera == null)
+            {
+                return homePosition;
+            }
+
+            Vector3 camFlatForward = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up);
+            if (camFlatForward.sqrMagnitude < 0.001f) camFlatForward = Vector3.left;
+            camFlatForward.Normalize();
+            Vector3 camFlatRight = Vector3.Cross(Vector3.up, camFlatForward).normalized;
+
+            Vector3 desired = camera.transform.position
+                + camFlatForward * followForwardDistance
+                + camFlatRight * followSideOffset
+                + Vector3.up * followHeightOffset;
+            desired.y = Mathf.Clamp(desired.y, 0.96f, 2.05f);
+
+            // Keep Miha clear of walls and solid furniture between the camera and desired spot.
+            Vector3 fromCam = desired - camera.transform.position;
+            float desiredDist = fromCam.magnitude;
+            if (desiredDist > 0.1f)
+            {
+                Vector3 dir = fromCam / desiredDist;
+                int hitCount = Physics.SphereCastNonAlloc(camera.transform.position, 0.15f, dir, obstacleHits,
+                    desiredDist, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                float safeDist = desiredDist;
+                for (int i = 0; i < hitCount; i++)
+                {
+                    RaycastHit hit = obstacleHits[i];
+                    if (hit.collider == null) continue;
+                    if (hit.transform.IsChildOf(transform)) continue;
+                    if (xrOrigin != null && hit.transform.IsChildOf(xrOrigin.transform)) continue;
+                    if (hit.distance > 0.05f)
+                    {
+                        safeDist = Mathf.Min(safeDist, Mathf.Max(0.45f, hit.distance - 0.14f));
+                    }
+                }
+                desired = camera.transform.position + dir * safeDist;
+            }
+
+            // Never hover directly above the laptop footprint so Miha never blocks disassembly work.
+            if (disassemblyManager != null)
+            {
+                Vector3 laptopCenter = disassemblyManager.transform.position;
+                Vector3 toDesiredFlat = desired - laptopCenter;
+                toDesiredFlat.y = 0f;
+                if (toDesiredFlat.magnitude < laptopClearanceRadius)
+                {
+                    Vector3 pushDir = toDesiredFlat.sqrMagnitude > 0.0004f ? toDesiredFlat.normalized : camFlatRight;
+                    if (Vector3.Dot(pushDir, camFlatRight) < 0f) pushDir = camFlatRight;
+                    desired.x = laptopCenter.x + pushDir.x * laptopClearanceRadius;
+                    desired.z = laptopCenter.z + pushDir.z * laptopClearanceRadius;
+                }
+            }
+
+            if (!hasFollowAnchor || (desired - followAnchorPosition).sqrMagnitude > followDeadzone * followDeadzone)
+            {
+                followAnchorPosition = desired;
+                hasFollowAnchor = true;
+            }
+
+            return followAnchorPosition;
+        }
+
+        private void UpdateSpeechBubblePlacement(Camera camera, bool inspectingLaptop)
+        {
+            if (speechBubble == null) return;
+
+            float distToCam = camera != null ? Vector3.Distance(camera.transform.position, transform.position) : 1f;
+            if (inspectingLaptop)
+            {
+                Vector3 deskForward = inspectController.InspectForward;
+                if (deskForward.sqrMagnitude < 0.001f) deskForward = Vector3.left;
+                Vector3 deskRight = Vector3.Cross(Vector3.up, deskForward).normalized;
+                Vector3 bubblePos = transform.position + deskForward * 0.11f + deskRight * 0.02f + Vector3.up * 0.05f;
+                float scale = Mathf.Clamp(distToCam * 0.00056f, 0.00024f, 0.00042f);
+                speechBubble.Place(bubblePos, camera, scale, deskForward);
+                return;
+            }
+
+            Vector3 cameraRight = camera != null ? camera.transform.right : Vector3.right;
+            Vector3 bubbleOffset = cameraRight * subtitleOffsetMeters.x + Vector3.up * subtitleOffsetMeters.y;
+            if (camera != null) bubbleOffset += camera.transform.forward * subtitleOffsetMeters.z;
+            float normalScale = Mathf.Clamp(distToCam * 0.00058f, 0.00028f, 0.00060f);
+            speechBubble.Place(transform.position + bubbleOffset, camera, normalScale);
         }
 
         // ---------------------------------------------------------------- initialization & permissions
@@ -499,10 +615,15 @@ namespace XRFixIt.AI
             if (cam == null) return;
 
             Vector3 toCam = cam.transform.position - transform.position;
-            toCam.y = 0f;
+            bool inspecting = inspectController != null && inspectController.IsActive;
+            if (!inspecting)
+            {
+                toCam.y = 0f;
+            }
             if (toCam.sqrMagnitude < 0.001f) return;
 
-            Quaternion targetRot = Quaternion.LookRotation(toCam.normalized, Vector3.up);
+            Vector3 up = inspecting ? inspectController.InspectForward : Vector3.up;
+            Quaternion targetRot = Quaternion.LookRotation(toCam.normalized, up);
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * lookTurnSpeed);
         }
 
