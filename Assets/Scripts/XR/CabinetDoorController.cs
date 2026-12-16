@@ -52,7 +52,8 @@ namespace XRFixIt.XR
         [SerializeField] private XRSimpleInteractable interactable;
         [SerializeField] private Renderer[] highlightRenderers;
         [SerializeField] private Color hoverEmissionColor = new Color(0.14f, 0.45f, 0.62f, 1f);
-        [SerializeField] private float desktopInteractDistance = 3.5f;
+        [SerializeField] private float maxInteractDistance = 1.25f;
+        [SerializeField] private float desktopInteractDistance = 1.8f;
         [SerializeField] private float hapticAmplitude = 0.22f;
         [SerializeField] private float hapticDuration = 0.05f;
 
@@ -68,6 +69,7 @@ namespace XRFixIt.XR
         private bool desktopClickStartedOnDoor;
         private float desktopDragDistance;
         private Collider doorCollider;
+        private MaxInteractionDistanceFilter distanceFilter;
         private XROrigin xrOrigin;
         private StorySequenceController story;
 
@@ -100,6 +102,17 @@ namespace XRFixIt.XR
             {
                 highlightRenderers = GetComponentsInChildren<Renderer>(true);
             }
+
+            if (interactable != null && maxInteractDistance > 0f)
+            {
+                distanceFilter = MaxInteractionDistanceFilter.AttachTo(interactable, maxInteractDistance, doorCollider);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            MaxInteractionDistanceFilter.DetachFrom(interactable, distanceFilter);
+            distanceFilter = null;
         }
 
         private void OnEnable()

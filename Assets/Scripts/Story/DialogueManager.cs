@@ -43,12 +43,19 @@ namespace XRFixIt.Story
         [SerializeField] private TMP_Text speakerLabel;
         [SerializeField] private TMP_Text subtitleLabel;
 
+        private const float DefaultSubtitleDistance = 0.90f;
+        private const float DefaultSubtitleDownOffset = 0.20f;
+        private const float DefaultSubtitleScale = 0.00110f;
+
+        private readonly RaycastHit[] subtitleSurfaceHits = new RaycastHit[16];
         private Coroutine playbackCoroutine;
         private WorldTextPanel subtitlePanel;
+        private XROrigin xrOrigin;
         private Camera playerCamera;
         private string prompt;
         private AudioSource activeVoiceSource;
         private float voiceVolume = 1f;
+        private float smoothedSubtitleDistance = DefaultSubtitleDistance;
 
         /// <summary>True while a dialogue line or sequence is actively playing.</summary>
         public bool IsPlaying { get; private set; }
@@ -83,8 +90,16 @@ namespace XRFixIt.Story
 
             if (subtitleLabel == null)
             {
-                playerCamera = FindAnyObjectByType<XROrigin>()?.Camera;
-                subtitlePanel = new WorldTextPanel(transform, "Story Subtitles", 625f, false, maxHeight: 205f);
+                xrOrigin = FindAnyObjectByType<XROrigin>();
+                playerCamera = xrOrigin != null ? xrOrigin.Camera : Camera.main;
+                subtitlePanel = new WorldTextPanel(
+                    transform,
+                    "Story Subtitles",
+                    625f,
+                    speechBubble: false,
+                    maxHeight: 205f,
+                    renderOnTop: true,
+                    sortingOrder: 85);
             }
             SetSubtitleVisible(false);
         }
@@ -97,7 +112,61 @@ namespace XRFixIt.Story
             if (camera == null) return;
 
             Transform view = camera.transform;
-            subtitlePanel.Place(view.position + view.forward * 0.90f - view.up * 0.20f, camera, 0.00110f);
+            Vector3 defaultOffset = view.forward * DefaultSubtitleDistance - view.up * DefaultSubtitleDownOffset;
+            float baseDist = defaultOffset.magnitude;
+            Vector3 rayDir = baseDist > 0.001f ? defaultOffset / baseDist : view.forward;
+
+            Vector2 sizePx = subtitlePanel.CurrentSizeDelta;
+            float worldW = Mathf.Max(0.25f, sizePx.x * DefaultSubtitleScale);
+            float worldH = Mathf.Max(0.08f, sizePx.y * DefaultSubtitleScale);
+            float targetDist = FindSafeSubtitleDistance(view, rayDir, baseDist, worldW, worldH);
+            smoothedSubtitleDistance = Mathf.Lerp(smoothedSubtitleDistance, targetDist, Time.unscaledDeltaTime * 16f);
+
+            float ratio = smoothedSubtitleDistance / Mathf.Max(0.01f, baseDist);
+            Vector3 safePos = view.position + rayDir * smoothedSubtitleDistance;
+            subtitlePanel.Place(safePos, camera, DefaultSubtitleScale * ratio);
+        }
+
+        private float FindSafeSubtitleDistance(Transform view, Vector3 direction, float defaultDistance, float worldWidth, float worldHeight)
+        {
+            float distance = defaultDistance;
+            float halfW = worldWidth * 0.52f;
+            float halfH = worldHeight * 0.52f;
+
+            Vector3[] cornerOffsets =
+            {
+                Vector3.zero,
+                view.right * halfW + view.up * halfH,
+                -view.right * halfW + view.up * halfH,
+                view.right * halfW - view.up * halfH,
+                -view.right * halfW - view.up * halfH
+            };
+
+            for (int c = 0; c < cornerOffsets.Length; c++)
+            {
+                Vector3 targetPoint = view.position + direction * defaultDistance + cornerOffsets[c];
+                Vector3 toCorner = targetPoint - view.position;
+                float rayLen = toCorner.magnitude;
+                if (rayLen < 0.001f) continue;
+
+                int count = Physics.RaycastNonAlloc(
+                    view.position,
+                    toCorner / rayLen,
+                    subtitleSurfaceHits,
+                    rayLen,
+                    Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore);
+
+                for (int i = 0; i < count; i++)
+                {
+                    RaycastHit hit = subtitleSurfaceHits[i];
+                    if (xrOrigin != null && hit.transform.IsChildOf(xrOrigin.transform)) continue;
+                    float depth = Vector3.Dot(hit.point - view.position, direction);
+                    distance = Mathf.Min(distance, Mathf.Max(0.42f, depth - 0.10f));
+                }
+            }
+
+            return distance;
         }
 
         public void SetVoiceVolume(float volume)

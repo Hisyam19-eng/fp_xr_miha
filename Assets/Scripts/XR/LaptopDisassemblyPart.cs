@@ -49,9 +49,11 @@ namespace XRFixIt.XR
         [SerializeField] private Color lockedEmissionColor = new Color(0.55f, 0.18f, 0.08f, 1f);
         [SerializeField] private float screwHighlightIntensity = 2.8f;
         [SerializeField] private float partHighlightIntensity = 1.4f;
+        [SerializeField] private float maxInteractDistance = 0.90f;
 
         private MaterialPropertyBlock propertyBlock;
         private readonly System.Collections.Generic.List<Material> runtimeMaterials = new System.Collections.Generic.List<Material>();
+        private MaxInteractionDistanceFilter distanceFilter;
         private Transform homeParent;
         private Vector3 homeLocalPosition;
         private Quaternion homeLocalRotation;
@@ -165,10 +167,16 @@ namespace XRFixIt.XR
             }
             PrepareEmissionMaterials();
             CaptureHomePose();
+            if (interactable != null && maxInteractDistance > 0f)
+            {
+                distanceFilter = MaxInteractionDistanceFilter.AttachTo(interactable, maxInteractDistance, PartCollider);
+            }
         }
 
         private void OnDestroy()
         {
+            MaxInteractionDistanceFilter.DetachFrom(interactable, distanceFilter);
+            distanceFilter = null;
             for (int i = 0; i < runtimeMaterials.Count; i++)
             {
                 if (runtimeMaterials[i] != null)

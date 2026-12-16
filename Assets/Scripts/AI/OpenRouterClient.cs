@@ -33,11 +33,14 @@ namespace XRFixIt.AI
     public static class OpenRouterClient
     {
         private const int DefaultTimeoutSeconds = 25;
+        private const string FallbackTtsModel = "google/gemini-2.5-flash-tts";
+        private const string FallbackTtsVoice = "Kore";
 
         [Serializable]
         private class ReasoningConfig
         {
-            public int max_tokens = 0;
+            public string effort = "none";
+            public bool exclude = true;
         }
 
         [Serializable]
@@ -51,6 +54,15 @@ namespace XRFixIt.AI
         }
 
         [Serializable]
+        private class ChatRequestNoReasoning
+        {
+            public string model;
+            public List<OpenRouterChatMessage> messages;
+            public float temperature = 0.3f;
+            public int max_tokens = 512;
+        }
+
+        [Serializable]
         private class ChatResponse
         {
             public ChatChoice[] choices;
@@ -61,6 +73,7 @@ namespace XRFixIt.AI
         private class ChatChoice
         {
             public OpenRouterChatMessage message;
+            public string finish_reason;
         }
 
         [Serializable]
@@ -120,7 +133,7 @@ namespace XRFixIt.AI
             sb.Append("\"model\":\"").Append(EscapeJson(sttModel)).Append("\",");
             sb.Append("\"temperature\":0.0,");
             sb.Append("\"max_tokens\":512,");
-            sb.Append("\"reasoning\":{\"max_tokens\":0},");
+            sb.Append("\"reasoning\":{\"effort\":\"none\",\"exclude\":true},");
             sb.Append("\"messages\":[");
             sb.Append("{\"role\":\"user\",\"content\":[");
             sb.Append("{\"type\":\"text\",\"text\":\"").Append(EscapeJson(sttInstruction)).Append("\"},");
@@ -233,16 +246,59 @@ namespace XRFixIt.AI
                 yield break;
             }
 
+            int effectiveMaxTokens = Mathf.Clamp(maxTokens, 256, 1024);
             ChatRequest payload = new ChatRequest
             {
                 model = config.EffectiveChatModel,
                 messages = messages,
                 temperature = temperature,
-                max_tokens = maxTokens
+                max_tokens = effectiveMaxTokens
             };
 
-            string json = JsonUtility.ToJson(payload);
-            yield return PostChatCompletionRawJson(config, json, "LLM", onSuccess, onError);
+            string firstReply = null;
+            string firstError = null;
+            long firstCode = 0;
+            yield return PostChatCompletionRawJsonDetailed(
+                config,
+                JsonUtility.ToJson(payload),
+                "LLM",
+                reply => firstReply = reply,
+                (code, err) =>
+                {
+                    firstCode = code;
+                    firstError = err;
+                });
+
+            string cleanedFirst = StripThinkTags(firstReply);
+            if (!string.IsNullOrWhiteSpace(cleanedFirst))
+            {
+                onSuccess?.Invoke(cleanedFirst);
+                yield break;
+            }
+
+            // Retry once without the reasoning parameter and with a larger token budget if empty content or 400.
+            bool shouldRetry = string.IsNullOrEmpty(firstError) || firstCode == 400 || firstCode == 422;
+            if (!shouldRetry)
+            {
+                onError?.Invoke(firstError);
+                yield break;
+            }
+
+            Debug.LogWarning($"[OpenRouterClient] LLM percobaan pertama kosong/400 (code={firstCode}, err={firstError}). Mengulang tanpa parameter reasoning...");
+            ChatRequestNoReasoning retryPayload = new ChatRequestNoReasoning
+            {
+                model = config.EffectiveChatModel,
+                messages = messages,
+                temperature = temperature,
+                max_tokens = Mathf.Clamp(effectiveMaxTokens * 2, 512, 1024)
+            };
+
+            yield return PostChatCompletionRawJson(
+                config,
+                JsonUtility.ToJson(retryPayload),
+                "LLM",
+                retryReply => onSuccess?.Invoke(StripThinkTags(retryReply)),
+                onError);
         }
 
         /// <summary>
@@ -276,6 +332,10 @@ namespace XRFixIt.AI
                     : new[] { preferredFormat, "wav", "pcm" };
 
             string lastError = "TTS gagal menghasilkan audio.";
+            string primaryModel = config.EffectiveTtsModel;
+            string primaryVoice = config.EffectiveTtsVoice;
+            float speed = config.EffectiveTtsSpeed;
+
             for (int attempt = 0; attempt < formatsToTry.Length; attempt++)
             {
                 string fmt = formatsToTry[attempt];
@@ -285,6 +345,9 @@ namespace XRFixIt.AI
 
                 yield return RequestSpeechFormatAsync(
                     config,
+                    primaryModel,
+                    primaryVoice,
+                    speed,
                     text.Trim(),
                     fmt,
                     clip => decoded = clip,
@@ -301,10 +364,35 @@ namespace XRFixIt.AI
                 }
 
                 lastError = string.IsNullOrEmpty(attemptErr) ? lastError : attemptErr;
-                // Only retry another response_format on client format errors (400/415/422) or decode mismatch.
                 if (statusCode == 401 || statusCode == 402 || statusCode == 403 || statusCode == 429)
                 {
                     break;
+                }
+            }
+
+            // Automatic fallback to verified OpenRouter speech model if custom ttsModel failed.
+            if (!string.Equals(primaryModel, FallbackTtsModel, StringComparison.OrdinalIgnoreCase))
+            {
+                AudioClip fallbackClip = null;
+                string fallbackErr = null;
+                yield return RequestSpeechFormatAsync(
+                    config,
+                    FallbackTtsModel,
+                    FallbackTtsVoice,
+                    1.0f,
+                    text.Trim(),
+                    "wav",
+                    clip => fallbackClip = clip,
+                    (_, err) => fallbackErr = err);
+
+                if (fallbackClip != null)
+                {
+                    onSuccess?.Invoke(fallbackClip);
+                    yield break;
+                }
+                if (!string.IsNullOrEmpty(fallbackErr))
+                {
+                    lastError = $"{lastError} | Fallback: {fallbackErr}";
                 }
             }
 
@@ -313,6 +401,9 @@ namespace XRFixIt.AI
 
         private static IEnumerator RequestSpeechFormatAsync(
             OpenRouterConfigData config,
+            string ttsModel,
+            string ttsVoice,
+            float ttsSpeed,
             string text,
             string responseFormat,
             Action<AudioClip> onSuccess,
@@ -320,14 +411,17 @@ namespace XRFixIt.AI
         {
             StringBuilder sb = new StringBuilder(text.Length + 256);
             sb.Append('{');
-            sb.Append("\"model\":\"").Append(EscapeJson(config.EffectiveTtsModel)).Append("\",");
+            sb.Append("\"model\":\"").Append(EscapeJson(ttsModel)).Append("\",");
             sb.Append("\"input\":\"").Append(EscapeJson(text)).Append("\",");
-            if (!string.IsNullOrWhiteSpace(config.EffectiveTtsVoice))
+            if (!string.IsNullOrWhiteSpace(ttsVoice))
             {
-                sb.Append("\"voice\":\"").Append(EscapeJson(config.EffectiveTtsVoice)).Append("\",");
+                sb.Append("\"voice\":\"").Append(EscapeJson(ttsVoice)).Append("\",");
             }
-            sb.Append("\"response_format\":\"").Append(EscapeJson(responseFormat)).Append("\",");
-            sb.Append("\"speed\":").Append(config.EffectiveTtsSpeed.ToString("0.##", CultureInfo.InvariantCulture));
+            sb.Append("\"response_format\":\"").Append(EscapeJson(responseFormat)).Append("\"");
+            if (Mathf.Abs(ttsSpeed - 1.0f) > 0.01f)
+            {
+                sb.Append(",\"speed\":").Append(ttsSpeed.ToString("0.##", CultureInfo.InvariantCulture));
+            }
             sb.Append('}');
 
             string url = $"{config.NormalizedBaseUrl}/audio/speech";
@@ -450,7 +544,11 @@ namespace XRFixIt.AI
                 if (audioReq.result == UnityWebRequest.Result.Success)
                 {
                     clip = DownloadHandlerAudioClip.GetContent(audioReq);
-                    if (clip != null) clip.name = "MihaTtsReply";
+                    if (clip != null)
+                    {
+                        clip.name = "MihaTtsReply";
+                        clip = WavUtility.DownmixToMono(clip);
+                    }
                 }
                 try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
                 onDecoded?.Invoke(clip);
@@ -463,6 +561,21 @@ namespace XRFixIt.AI
             string stageLabel,
             Action<string> onSuccess,
             Action<string> onError)
+        {
+            yield return PostChatCompletionRawJsonDetailed(
+                config,
+                jsonBody,
+                stageLabel,
+                onSuccess,
+                (_, err) => onError?.Invoke(err));
+        }
+
+        private static IEnumerator PostChatCompletionRawJsonDetailed(
+            OpenRouterConfigData config,
+            string jsonBody,
+            string stageLabel,
+            Action<string> onSuccess,
+            Action<long, string> onError)
         {
             string url = $"{config.NormalizedBaseUrl}/chat/completions";
             using (UnityWebRequest req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST))
@@ -480,14 +593,14 @@ namespace XRFixIt.AI
                 {
                     string apiMsg = TryExtractErrorMessage(responseText);
                     string detail = string.IsNullOrEmpty(apiMsg) ? req.error : apiMsg;
-                    onError?.Invoke($"OpenRouter {stageLabel} error ({req.responseCode}): {detail}");
+                    onError?.Invoke(req.responseCode, $"OpenRouter {stageLabel} error ({req.responseCode}): {detail}");
                     yield break;
                 }
 
                 ChatResponse parsed = ReadResponse<ChatResponse>(responseText);
                 if (parsed != null && parsed.error != null && !string.IsNullOrWhiteSpace(parsed.error.message))
                 {
-                    onError?.Invoke($"OpenRouter {stageLabel} error: {parsed.error.message}");
+                    onError?.Invoke(req.responseCode, $"OpenRouter {stageLabel} error: {parsed.error.message}");
                     yield break;
                 }
 
@@ -498,8 +611,32 @@ namespace XRFixIt.AI
                     ? parsed.choices[0].message.content
                     : string.Empty;
 
+                if (string.IsNullOrWhiteSpace(reply) && parsed != null && parsed.choices != null && parsed.choices.Length > 0)
+                {
+                    Debug.LogWarning($"[OpenRouterClient] {stageLabel} content kosong (finish_reason={parsed.choices[0].finish_reason}).");
+                }
+
                 onSuccess?.Invoke(reply != null ? reply.Trim() : string.Empty);
             }
+        }
+
+        private static string StripThinkTags(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+            string s = raw;
+            while (true)
+            {
+                int start = s.IndexOf("<think>", StringComparison.OrdinalIgnoreCase);
+                if (start < 0) break;
+                int end = s.IndexOf("</think>", start, StringComparison.OrdinalIgnoreCase);
+                if (end < 0)
+                {
+                    s = s.Substring(0, start);
+                    break;
+                }
+                s = s.Remove(start, (end + "</think>".Length) - start);
+            }
+            return s.Trim();
         }
 
         private static void ApplyCommonHeaders(UnityWebRequest req, OpenRouterConfigData config)

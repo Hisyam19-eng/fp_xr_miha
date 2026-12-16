@@ -43,6 +43,7 @@ namespace XRFixIt.XR
         [SerializeField] private float hapticDuration = 0.05f;
         [SerializeField] private float spinDegreesPerSecond = 780f;
         [SerializeField] private Key desktopSpinKey = Key.Q;
+        [SerializeField] private float maxGrabDistance = 0.85f;
 
         [Header("Aim Pointer")]
         [SerializeField] private float pointerLineWidth = 0.0022f;
@@ -73,6 +74,7 @@ namespace XRFixIt.XR
         private Material aimReticleMaterial;
         private Collider primaryCollider;
         private SurfaceClampingGrabTransformer surfaceClampTransformer;
+        private MaxInteractionDistanceFilter distanceFilter;
 
         /// <summary>True while a VR controller or hand is holding the screwdriver.</summary>
         public bool IsHeld => grabInteractable != null && grabInteractable.isSelected;
@@ -229,6 +231,8 @@ namespace XRFixIt.XR
                 grabInteractable.RemoveMultipleGrabTransformer(surfaceClampTransformer);
                 surfaceClampTransformer = null;
             }
+            MaxInteractionDistanceFilter.DetachFrom(grabInteractable, distanceFilter);
+            distanceFilter = null;
             if (aimLine != null) Destroy(aimLine.gameObject);
             if (aimReticle != null) Destroy(aimReticle);
             if (aimLineMaterial != null) Destroy(aimLineMaterial);
@@ -397,6 +401,10 @@ namespace XRFixIt.XR
                 if (surfaceClampTransformer == null)
                 {
                     surfaceClampTransformer = SurfaceClampingGrabTransformer.AttachTo(grabInteractable, primaryCollider, 0.002f);
+                }
+                if (distanceFilter == null && maxGrabDistance > 0f)
+                {
+                    distanceFilter = MaxInteractionDistanceFilter.AttachTo(grabInteractable, maxGrabDistance, primaryCollider);
                 }
             }
         }

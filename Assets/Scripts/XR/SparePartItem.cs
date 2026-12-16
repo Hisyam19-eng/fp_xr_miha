@@ -90,7 +90,8 @@ namespace XRFixIt.XR
 
         [Header("Snap & Interaction")]
         [SerializeField] private float laptopApplyRadius = 0.28f;
-        [SerializeField] private float desktopInteractDistance = 3.5f;
+        [SerializeField] private float maxGrabDistance = 1.05f;
+        [SerializeField] private float desktopInteractDistance = 1.8f;
         [SerializeField] private Vector3 desktopHoldOffset = new Vector3(0.22f, -0.18f, 0.45f);
         [SerializeField] private Vector3 inspectHoldOffset = new Vector3(0.10f, -0.08f, 0.22f);
         [SerializeField] private Color hoverEmissionColor = new Color(0.15f, 0.58f, 0.42f, 1f);
@@ -116,6 +117,7 @@ namespace XRFixIt.XR
         private Collider[] itemColliders;
         private Collider primaryCollider;
         private SurfaceClampingGrabTransformer surfaceClampTransformer;
+        private MaxInteractionDistanceFilter distanceFilter;
         private XROrigin xrOrigin;
         private StorySequenceController story;
         private LaptopTopDownInspectController inspectController;
@@ -182,6 +184,8 @@ namespace XRFixIt.XR
                 grabInteractable.RemoveMultipleGrabTransformer(surfaceClampTransformer);
                 surfaceClampTransformer = null;
             }
+            MaxInteractionDistanceFilter.DetachFrom(grabInteractable, distanceFilter);
+            distanceFilter = null;
         }
 
         private void OnEnable()
@@ -679,6 +683,10 @@ namespace XRFixIt.XR
                 if (surfaceClampTransformer == null)
                 {
                     surfaceClampTransformer = SurfaceClampingGrabTransformer.AttachTo(grabInteractable, primaryCollider, 0.0025f);
+                }
+                if (distanceFilter == null && maxGrabDistance > 0f)
+                {
+                    distanceFilter = MaxInteractionDistanceFilter.AttachTo(grabInteractable, maxGrabDistance, primaryCollider);
                 }
             }
         }

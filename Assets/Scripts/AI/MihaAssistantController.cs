@@ -70,7 +70,7 @@ namespace XRFixIt.AI
         [SerializeField] private int maxHistoryTurns = 6;
         [SerializeField] private float minAnswerDisplaySeconds = 5f;
         [SerializeField] private float maxAnswerDisplaySeconds = 12f;
-        [SerializeField] private int maxLlmTokens = 120;
+        [SerializeField] private int maxLlmTokens = 300;
         [SerializeField] private int maxReplyCharacters = 180;
 
         [Header("Prompt")]
@@ -452,6 +452,7 @@ namespace XRFixIt.AI
         private void UpdateSpeechBubblePlacement(Camera camera, bool inspectingLaptop)
         {
             if (speechBubble == null) return;
+            speechBubble.SetRendering(!PauseMenu.IsOpen);
 
             float distToCam = camera != null ? Vector3.Distance(camera.transform.position, transform.position) : 1f;
             if (inspectingLaptop)
@@ -468,8 +469,41 @@ namespace XRFixIt.AI
             Vector3 cameraRight = camera != null ? camera.transform.right : Vector3.right;
             Vector3 bubbleOffset = cameraRight * subtitleOffsetMeters.x + Vector3.up * subtitleOffsetMeters.y;
             if (camera != null) bubbleOffset += camera.transform.forward * subtitleOffsetMeters.z;
+            Vector3 desiredBubblePos = transform.position + bubbleOffset;
+
+            // Pull slightly toward the camera if a wall/corkboard/furniture sits right behind or intersects the bubble.
+            if (camera != null)
+            {
+                Vector3 fromCam = desiredBubblePos - camera.transform.position;
+                float rayDist = fromCam.magnitude;
+                if (rayDist > 0.15f)
+                {
+                    Vector3 dir = fromCam / rayDist;
+                    int hitCount = Physics.SphereCastNonAlloc(
+                        camera.transform.position,
+                        0.08f,
+                        dir,
+                        obstacleHits,
+                        rayDist,
+                        Physics.DefaultRaycastLayers,
+                        QueryTriggerInteraction.Ignore);
+                    float safeDist = rayDist;
+                    for (int i = 0; i < hitCount; i++)
+                    {
+                        RaycastHit hit = obstacleHits[i];
+                        if (IsIgnoredClearanceCollider(hit.collider)) continue;
+                        if (hit.distance > 0.05f)
+                        {
+                            safeDist = Mathf.Min(safeDist, Mathf.Max(0.32f, hit.distance - 0.06f));
+                        }
+                    }
+                    desiredBubblePos = camera.transform.position + dir * safeDist;
+                    distToCam = safeDist;
+                }
+            }
+
             float normalScale = Mathf.Clamp(distToCam * 0.00058f, 0.00028f, 0.00060f);
-            speechBubble.Place(transform.position + bubbleOffset, camera, normalScale);
+            speechBubble.Place(desiredBubblePos, camera, normalScale);
         }
 
         // ---------------------------------------------------------------- initialization & permissions
@@ -1112,7 +1146,14 @@ namespace XRFixIt.AI
         private void EnsureSubtitleLabel()
         {
             if (subtitleLabel != null) return;
-            speechBubble = new WorldTextPanel(transform, "Miha Speech Bubble", 440f, true, 280f);
+            speechBubble = new WorldTextPanel(
+                transform,
+                "Miha Speech Bubble",
+                440f,
+                speechBubble: true,
+                maxHeight: 280f,
+                renderOnTop: true,
+                sortingOrder: 60);
         }
 
         private void SetSubtitle(string text, bool immediate = false)

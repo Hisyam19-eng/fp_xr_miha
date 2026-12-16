@@ -11,6 +11,7 @@ namespace XRFixIt.XR
         private const float SpeechFadeSeconds = 0.12f;
 
         private static Sprite roundedSprite;
+        private static Material overlayUiMaterial;
         private readonly RectTransform root;
         private readonly Canvas canvas;
         private readonly TextMeshProUGUI label;
@@ -22,7 +23,14 @@ namespace XRFixIt.XR
         private int speechCharacters;
         private bool revealingSpeech;
 
-        public WorldTextPanel(Transform owner, string name, float width, bool speechBubble, float maxHeight = 152f)
+        public WorldTextPanel(
+            Transform owner,
+            string name,
+            float width,
+            bool speechBubble,
+            float maxHeight = 152f,
+            bool renderOnTop = false,
+            int sortingOrder = 0)
         {
             maxWidth = width;
             this.maxHeight = maxHeight;
@@ -31,12 +39,17 @@ namespace XRFixIt.XR
             root.SetParent(owner, false);
             canvas = panel.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
+            if (sortingOrder != 0)
+            {
+                canvas.sortingOrder = sortingOrder;
+            }
 
             Color background = speechBubble ? new Color32(255, 246, 225, 255) : new Color32(24, 38, 45, 255);
             Image image = panel.GetComponent<Image>();
             image.sprite = RoundedSprite;
             image.type = Image.Type.Sliced;
             image.color = background;
+            if (renderOnTop) image.material = GetOverlayUiMaterial();
             image.raycastTarget = false;
 
             if (speechBubble)
@@ -50,6 +63,7 @@ namespace XRFixIt.XR
                 tailRect.localRotation = Quaternion.Euler(0f, 0f, 45f);
                 Image tailImage = tail.GetComponent<Image>();
                 tailImage.color = background;
+                if (renderOnTop) tailImage.material = GetOverlayUiMaterial();
                 tailImage.raycastTarget = false;
             }
 
@@ -66,6 +80,7 @@ namespace XRFixIt.XR
             label.overflowMode = TextOverflowModes.Ellipsis;
             label.richText = !speechBubble;
             label.raycastTarget = false;
+            if (renderOnTop) ApplyOverlayFontMaterial(label);
         }
 
         public void Show(string text, bool immediate = false)
@@ -139,6 +154,28 @@ namespace XRFixIt.XR
         }
 
         public void SetRendering(bool render) => canvas.enabled = render;
+
+        public Vector2 CurrentSizeDelta => root != null ? root.sizeDelta : Vector2.zero;
+
+        private static Material GetOverlayUiMaterial()
+        {
+            if (overlayUiMaterial != null) return overlayUiMaterial;
+            Shader uiShader = Shader.Find("UI/Default");
+            if (uiShader == null) return null;
+            overlayUiMaterial = new Material(uiShader) { hideFlags = HideFlags.HideAndDontSave };
+            overlayUiMaterial.SetInt("unity_GUIZTestMode", (int)UnityEngine.Rendering.CompareFunction.Always);
+            return overlayUiMaterial;
+        }
+
+        private static void ApplyOverlayFontMaterial(TextMeshProUGUI targetLabel)
+        {
+            if (targetLabel == null || targetLabel.fontSharedMaterial == null) return;
+            Shader overlayShader = Shader.Find("TextMeshPro/Distance Field Overlay");
+            if (overlayShader == null) return;
+            Material mat = new Material(targetLabel.fontSharedMaterial) { hideFlags = HideFlags.HideAndDontSave };
+            mat.shader = overlayShader;
+            targetLabel.fontMaterial = mat;
+        }
 
         internal static Sprite RoundedSprite
         {

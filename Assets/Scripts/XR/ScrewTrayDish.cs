@@ -19,7 +19,8 @@ namespace XRFixIt.XR
         [SerializeField] private float wallHeight = 0.014f;
         [SerializeField] private float wallThickness = 0.006f;
         [SerializeField] private float floorThickness = 0.004f;
-        [SerializeField] private int columns = 5;
+        [SerializeField] private int columns = 6;
+        [SerializeField] private int rows = 4;
 
         [Header("Visuals")]
         [SerializeField] private Color bodyColor = new Color(0.15f, 0.17f, 0.20f, 1f);
@@ -120,16 +121,19 @@ namespace XRFixIt.XR
             }
 
             int cols = Mathf.Max(1, columns);
+            int maxRows = Mathf.Max(1, rows);
             int col = idx % cols;
             int row = idx / cols;
 
             float innerW = width - wallThickness * 3.5f;
             float innerD = depth - wallThickness * 3.5f;
             float stepX = cols > 1 ? innerW / (cols - 1) : 0f;
-            float stepZ = innerD / 3f;
+            float stepZ = maxRows > 1 ? (innerD * 0.84f) / (maxRows - 1) : 0f;
 
             float localX = cols > 1 ? (-innerW * 0.5f + col * stepX) : 0f;
-            float localZ = Mathf.Clamp(innerD * 0.35f - row * stepZ, -innerD * 0.42f, innerD * 0.42f);
+            float localZ = maxRows > 1
+                ? Mathf.Clamp(innerD * 0.42f - row * stepZ, -innerD * 0.44f, innerD * 0.44f)
+                : 0f;
             return transform.TransformPoint(new Vector3(localX, floorThickness + 0.002f, localZ));
         }
 

@@ -153,5 +153,43 @@ namespace XRFixIt.AI
             clip.SetData(floatSamples, 0);
             return clip;
         }
+
+        /// <summary>Converts a multi-channel AudioClip (e.g. stereo MP3 TTS) into a 1-channel mono AudioClip for 3D spatial playback.</summary>
+        public static AudioClip DownmixToMono(AudioClip source)
+        {
+            if (source == null || source.channels <= 1 || source.samples <= 0)
+            {
+                return source;
+            }
+
+            int channels = source.channels;
+            int frames = source.samples;
+            float[] interleaved = new float[frames * channels];
+            if (!source.GetData(interleaved, 0))
+            {
+                return source;
+            }
+
+            float[] mono = new float[frames];
+            float inv = 1f / channels;
+            for (int f = 0; f < frames; f++)
+            {
+                float sum = 0f;
+                int baseIdx = f * channels;
+                for (int c = 0; c < channels; c++)
+                {
+                    sum += interleaved[baseIdx + c];
+                }
+                mono[f] = sum * inv;
+            }
+
+            AudioClip monoClip = AudioClip.Create(source.name, frames, 1, source.frequency, false);
+            monoClip.SetData(mono, 0);
+            if (Application.isPlaying)
+                UnityEngine.Object.Destroy(source);
+            else
+                UnityEngine.Object.DestroyImmediate(source);
+            return monoClip;
+        }
     }
 }

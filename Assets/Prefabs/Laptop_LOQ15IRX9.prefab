@@ -1,5 +1,1107 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &110517477577176751
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4807304261790906316}
+  - component: {fileID: 5156881539565222627}
+  - component: {fileID: 8034545442263683177}
+  - component: {fileID: 679997703484112738}
+  - component: {fileID: 1164184939224912252}
+  - component: {fileID: 5509659362566791292}
+  m_Layer: 0
+  m_Name: Battery_Screw_01
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4807304261790906316
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 110517477577176751}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -0.12703626, y: -0.10598984, z: 0.010137498}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1715453053349109216}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &5156881539565222627
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 110517477577176751}
+  m_Mesh: {fileID: 4300000, guid: b5b7806457008a94db4decc69f7847f6, type: 2}
+--- !u!23 &8034545442263683177
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 110517477577176751}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: -2012340793478223765, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  - {fileID: -7725541314474739581, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &679997703484112738
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 110517477577176751}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.014, y: 0.014, z: 0.018}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &1164184939224912252
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 110517477577176751}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a35f6cfbfba9b548aaa00d52cfe8a50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.XR.Interaction.Toolkit::UnityEngine.XR.Interaction.Toolkit.Interactables.XRSimpleInteractable
+  m_InteractionManager: {fileID: 0}
+  m_Colliders:
+  - {fileID: 679997703484112738}
+  m_InteractionLayers:
+    m_Bits: 1
+  m_DistanceCalculationMode: 1
+  m_SelectMode: 0
+  m_FocusMode: 1
+  m_CustomReticle: {fileID: 0}
+  m_AllowGazeInteraction: 0
+  m_AllowGazeSelect: 0
+  m_OverrideGazeTimeToSelect: 0
+  m_GazeTimeToSelect: 0.5
+  m_OverrideTimeToAutoDeselectGaze: 0
+  m_TimeToAutoDeselectGaze: 3
+  m_AllowGazeAssistance: 0
+  m_FirstHoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastHoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstSelectEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastSelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_SelectEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_SelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstFocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastFocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Activated:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Deactivated:
+    m_PersistentCalls:
+      m_Calls: []
+  m_StartingHoverFilters: []
+  m_StartingSelectFilters: []
+  m_StartingInteractionStrengthFilters: []
+  m_AutoFindParentInteractableInHierarchy: 0
+  m_ParentInteractableObject: {fileID: 0}
+--- !u!114 &5509659362566791292
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 110517477577176751}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5557095bf8eacd71e81fa40532446f6c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.XR.LaptopDisassemblyPart
+  displayName: Sekrup Baterai 01
+  requiresScrewdriver: 1
+  isScrew: 1
+  removePrerequisites:
+  - {fileID: 3753333426499514627}
+  - {fileID: 4445208490642141777}
+  liftDistance: 0.045
+  animDuration: 0.42
+  trayScale: 1
+  manager: {fileID: 8323266689323263563}
+  interactable: {fileID: 1164184939224912252}
+  partRenderers:
+  - {fileID: 8034545442263683177}
+  readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
+  lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
+--- !u!1 &394795362967634891
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4071062394236361848}
+  - component: {fileID: 5404811755854301975}
+  - component: {fileID: 3692352127476883377}
+  - component: {fileID: 3013094432848009970}
+  - component: {fileID: 7856910106936940378}
+  - component: {fileID: 8687531073817362897}
+  m_Layer: 0
+  m_Name: Battery_Screw_03
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4071062394236361848
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 394795362967634891}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0.06218164, y: -0.04617432, z: 0.010137498}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1715453053349109216}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &5404811755854301975
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 394795362967634891}
+  m_Mesh: {fileID: 4300000, guid: abaf1f1c0832b504aba3af325009d1c2, type: 2}
+--- !u!23 &3692352127476883377
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 394795362967634891}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: -2012340793478223765, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  - {fileID: -7725541314474739581, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &3013094432848009970
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 394795362967634891}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.014, y: 0.014, z: 0.018}
+  m_Center: {x: 0, y: -0.0000000018626451, z: 0}
+--- !u!114 &7856910106936940378
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 394795362967634891}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a35f6cfbfba9b548aaa00d52cfe8a50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.XR.Interaction.Toolkit::UnityEngine.XR.Interaction.Toolkit.Interactables.XRSimpleInteractable
+  m_InteractionManager: {fileID: 0}
+  m_Colliders:
+  - {fileID: 3013094432848009970}
+  m_InteractionLayers:
+    m_Bits: 1
+  m_DistanceCalculationMode: 1
+  m_SelectMode: 0
+  m_FocusMode: 1
+  m_CustomReticle: {fileID: 0}
+  m_AllowGazeInteraction: 0
+  m_AllowGazeSelect: 0
+  m_OverrideGazeTimeToSelect: 0
+  m_GazeTimeToSelect: 0.5
+  m_OverrideTimeToAutoDeselectGaze: 0
+  m_TimeToAutoDeselectGaze: 3
+  m_AllowGazeAssistance: 0
+  m_FirstHoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastHoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstSelectEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastSelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_SelectEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_SelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstFocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastFocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Activated:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Deactivated:
+    m_PersistentCalls:
+      m_Calls: []
+  m_StartingHoverFilters: []
+  m_StartingSelectFilters: []
+  m_StartingInteractionStrengthFilters: []
+  m_AutoFindParentInteractableInHierarchy: 0
+  m_ParentInteractableObject: {fileID: 0}
+--- !u!114 &8687531073817362897
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 394795362967634891}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5557095bf8eacd71e81fa40532446f6c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.XR.LaptopDisassemblyPart
+  displayName: Sekrup Baterai 03
+  requiresScrewdriver: 1
+  isScrew: 1
+  removePrerequisites:
+  - {fileID: 3753333426499514627}
+  - {fileID: 4445208490642141777}
+  liftDistance: 0.045
+  animDuration: 0.42
+  trayScale: 1
+  manager: {fileID: 8323266689323263563}
+  interactable: {fileID: 7856910106936940378}
+  partRenderers:
+  - {fileID: 3692352127476883377}
+  readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
+  lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
+--- !u!1 &716986859095487516
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2239155777251368362}
+  - component: {fileID: 5461194713402843225}
+  - component: {fileID: 4226630650233135452}
+  - component: {fileID: 6683413618346704495}
+  - component: {fileID: 7697750320391605606}
+  - component: {fileID: 1586374567078779050}
+  m_Layer: 0
+  m_Name: Battery_Screw_04
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2239155777251368362
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 716986859095487516}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0.07874343, y: -0.1155142, z: 0.010137506}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1715453053349109216}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &5461194713402843225
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 716986859095487516}
+  m_Mesh: {fileID: 4300000, guid: 50876b4aa199c3241a19c706074f8ebf, type: 2}
+--- !u!23 &4226630650233135452
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 716986859095487516}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: -2012340793478223765, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  - {fileID: -7725541314474739581, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &6683413618346704495
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 716986859095487516}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.014, y: 0.014, z: 0.018}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &7697750320391605606
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 716986859095487516}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a35f6cfbfba9b548aaa00d52cfe8a50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.XR.Interaction.Toolkit::UnityEngine.XR.Interaction.Toolkit.Interactables.XRSimpleInteractable
+  m_InteractionManager: {fileID: 0}
+  m_Colliders:
+  - {fileID: 6683413618346704495}
+  m_InteractionLayers:
+    m_Bits: 1
+  m_DistanceCalculationMode: 1
+  m_SelectMode: 0
+  m_FocusMode: 1
+  m_CustomReticle: {fileID: 0}
+  m_AllowGazeInteraction: 0
+  m_AllowGazeSelect: 0
+  m_OverrideGazeTimeToSelect: 0
+  m_GazeTimeToSelect: 0.5
+  m_OverrideTimeToAutoDeselectGaze: 0
+  m_TimeToAutoDeselectGaze: 3
+  m_AllowGazeAssistance: 0
+  m_FirstHoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastHoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstSelectEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastSelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_SelectEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_SelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstFocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastFocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Activated:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Deactivated:
+    m_PersistentCalls:
+      m_Calls: []
+  m_StartingHoverFilters: []
+  m_StartingSelectFilters: []
+  m_StartingInteractionStrengthFilters: []
+  m_AutoFindParentInteractableInHierarchy: 0
+  m_ParentInteractableObject: {fileID: 0}
+--- !u!114 &1586374567078779050
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 716986859095487516}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5557095bf8eacd71e81fa40532446f6c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.XR.LaptopDisassemblyPart
+  displayName: Sekrup Baterai 04
+  requiresScrewdriver: 1
+  isScrew: 1
+  removePrerequisites:
+  - {fileID: 3753333426499514627}
+  - {fileID: 4445208490642141777}
+  liftDistance: 0.045
+  animDuration: 0.42
+  trayScale: 1
+  manager: {fileID: 8323266689323263563}
+  interactable: {fileID: 7697750320391605606}
+  partRenderers:
+  - {fileID: 4226630650233135452}
+  readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
+  lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
+--- !u!1 &961907323882627344
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7355158373410766042}
+  - component: {fileID: 572142912872849277}
+  - component: {fileID: 6540741697928352709}
+  - component: {fileID: 193456996172549059}
+  - component: {fileID: 78291912330893576}
+  - component: {fileID: 3455299199738713534}
+  m_Layer: 0
+  m_Name: Thermal_Screw_05
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7355158373410766042
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 961907323882627344}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0.072856575, y: -0.04623033, z: 0.000409998}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7717229879861266896}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &572142912872849277
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 961907323882627344}
+  m_Mesh: {fileID: 4300000, guid: c51f79ef36e0b7a48b734cadba25a390, type: 2}
+--- !u!23 &6540741697928352709
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 961907323882627344}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: -302085263677703943, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  - {fileID: 8816861475881226059, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  - {fileID: -7725541314474739581, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  - {fileID: -2012340793478223765, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &193456996172549059
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 961907323882627344}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.014, y: 0.014, z: 0.018}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &78291912330893576
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 961907323882627344}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a35f6cfbfba9b548aaa00d52cfe8a50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.XR.Interaction.Toolkit::UnityEngine.XR.Interaction.Toolkit.Interactables.XRSimpleInteractable
+  m_InteractionManager: {fileID: 0}
+  m_Colliders:
+  - {fileID: 193456996172549059}
+  m_InteractionLayers:
+    m_Bits: 1
+  m_DistanceCalculationMode: 1
+  m_SelectMode: 0
+  m_FocusMode: 1
+  m_CustomReticle: {fileID: 0}
+  m_AllowGazeInteraction: 0
+  m_AllowGazeSelect: 0
+  m_OverrideGazeTimeToSelect: 0
+  m_GazeTimeToSelect: 0.5
+  m_OverrideTimeToAutoDeselectGaze: 0
+  m_TimeToAutoDeselectGaze: 3
+  m_AllowGazeAssistance: 0
+  m_FirstHoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastHoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstSelectEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastSelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_SelectEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_SelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstFocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastFocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Activated:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Deactivated:
+    m_PersistentCalls:
+      m_Calls: []
+  m_StartingHoverFilters: []
+  m_StartingSelectFilters: []
+  m_StartingInteractionStrengthFilters: []
+  m_AutoFindParentInteractableInHierarchy: 0
+  m_ParentInteractableObject: {fileID: 0}
+--- !u!114 &3455299199738713534
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 961907323882627344}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5557095bf8eacd71e81fa40532446f6c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.XR.LaptopDisassemblyPart
+  displayName: Sekrup Heatsink 05
+  requiresScrewdriver: 1
+  isScrew: 1
+  removePrerequisites:
+  - {fileID: 3753333426499514627}
+  liftDistance: 0.045
+  animDuration: 0.42
+  trayScale: 1
+  manager: {fileID: 8323266689323263563}
+  interactable: {fileID: 78291912330893576}
+  partRenderers:
+  - {fileID: 6540741697928352709}
+  readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
+  lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
+--- !u!1 &5335620687010275577
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7646169800668083997}
+  - component: {fileID: 4091680900367389457}
+  - component: {fileID: 2811067704892156877}
+  - component: {fileID: 7570387401687290768}
+  - component: {fileID: 4738372955325197295}
+  - component: {fileID: 2142886077218126588}
+  m_Layer: 0
+  m_Name: Thermal_Screw_01
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7646169800668083997
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5335620687010275577}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -0.07544328, y: -0.016842306, z: -0.00007000193}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7717229879861266896}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &4091680900367389457
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5335620687010275577}
+  m_Mesh: {fileID: 4300000, guid: bc39607d6292466408a590e67a919224, type: 2}
+--- !u!23 &2811067704892156877
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5335620687010275577}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: -302085263677703943, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  - {fileID: 8816861475881226059, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  - {fileID: -7725541314474739581, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  - {fileID: -2012340793478223765, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &7570387401687290768
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5335620687010275577}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.014, y: 0.014, z: 0.018}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &4738372955325197295
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5335620687010275577}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a35f6cfbfba9b548aaa00d52cfe8a50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.XR.Interaction.Toolkit::UnityEngine.XR.Interaction.Toolkit.Interactables.XRSimpleInteractable
+  m_InteractionManager: {fileID: 0}
+  m_Colliders:
+  - {fileID: 7570387401687290768}
+  m_InteractionLayers:
+    m_Bits: 1
+  m_DistanceCalculationMode: 1
+  m_SelectMode: 0
+  m_FocusMode: 1
+  m_CustomReticle: {fileID: 0}
+  m_AllowGazeInteraction: 0
+  m_AllowGazeSelect: 0
+  m_OverrideGazeTimeToSelect: 0
+  m_GazeTimeToSelect: 0.5
+  m_OverrideTimeToAutoDeselectGaze: 0
+  m_TimeToAutoDeselectGaze: 3
+  m_AllowGazeAssistance: 0
+  m_FirstHoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastHoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstSelectEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastSelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_SelectEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_SelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstFocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastFocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Activated:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Deactivated:
+    m_PersistentCalls:
+      m_Calls: []
+  m_StartingHoverFilters: []
+  m_StartingSelectFilters: []
+  m_StartingInteractionStrengthFilters: []
+  m_AutoFindParentInteractableInHierarchy: 0
+  m_ParentInteractableObject: {fileID: 0}
+--- !u!114 &2142886077218126588
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5335620687010275577}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5557095bf8eacd71e81fa40532446f6c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.XR.LaptopDisassemblyPart
+  displayName: Sekrup Heatsink 01
+  requiresScrewdriver: 1
+  isScrew: 1
+  removePrerequisites:
+  - {fileID: 3753333426499514627}
+  liftDistance: 0.045
+  animDuration: 0.42
+  trayScale: 1
+  manager: {fileID: 8323266689323263563}
+  interactable: {fileID: 4738372955325197295}
+  partRenderers:
+  - {fileID: 2811067704892156877}
+  readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
+  lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!1 &6210164275653376749
 GameObject:
   m_ObjectHideFlags: 0
@@ -181,6 +1283,889 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_renderer: {fileID: 9080043614286291504}
   m_maskType: 0
+--- !u!1 &7199311885529752430
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4933464017137292648}
+  - component: {fileID: 2747712409879979673}
+  - component: {fileID: 767031672875943831}
+  - component: {fileID: 3573852068373256129}
+  - component: {fileID: 5003742045615946215}
+  - component: {fileID: 6848971758105344889}
+  m_Layer: 0
+  m_Name: Thermal_Screw_04
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4933464017137292648
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7199311885529752430}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0.03207738, y: 0.046003707, z: -0.0022799969}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7717229879861266896}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &2747712409879979673
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7199311885529752430}
+  m_Mesh: {fileID: 4300000, guid: 2b29f6d3571ecec42a4ce18f85bb9c6a, type: 2}
+--- !u!23 &767031672875943831
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7199311885529752430}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: -302085263677703943, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  - {fileID: 8816861475881226059, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  - {fileID: -7725541314474739581, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  - {fileID: -2012340793478223765, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &3573852068373256129
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7199311885529752430}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.014, y: 0.014, z: 0.018}
+  m_Center: {x: -0.0000000018626451, y: 0, z: 0}
+--- !u!114 &5003742045615946215
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7199311885529752430}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a35f6cfbfba9b548aaa00d52cfe8a50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.XR.Interaction.Toolkit::UnityEngine.XR.Interaction.Toolkit.Interactables.XRSimpleInteractable
+  m_InteractionManager: {fileID: 0}
+  m_Colliders:
+  - {fileID: 3573852068373256129}
+  m_InteractionLayers:
+    m_Bits: 1
+  m_DistanceCalculationMode: 1
+  m_SelectMode: 0
+  m_FocusMode: 1
+  m_CustomReticle: {fileID: 0}
+  m_AllowGazeInteraction: 0
+  m_AllowGazeSelect: 0
+  m_OverrideGazeTimeToSelect: 0
+  m_GazeTimeToSelect: 0.5
+  m_OverrideTimeToAutoDeselectGaze: 0
+  m_TimeToAutoDeselectGaze: 3
+  m_AllowGazeAssistance: 0
+  m_FirstHoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastHoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstSelectEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastSelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_SelectEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_SelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstFocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastFocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Activated:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Deactivated:
+    m_PersistentCalls:
+      m_Calls: []
+  m_StartingHoverFilters: []
+  m_StartingSelectFilters: []
+  m_StartingInteractionStrengthFilters: []
+  m_AutoFindParentInteractableInHierarchy: 0
+  m_ParentInteractableObject: {fileID: 0}
+--- !u!114 &6848971758105344889
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7199311885529752430}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5557095bf8eacd71e81fa40532446f6c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.XR.LaptopDisassemblyPart
+  displayName: Sekrup Heatsink 04
+  requiresScrewdriver: 1
+  isScrew: 1
+  removePrerequisites:
+  - {fileID: 3753333426499514627}
+  liftDistance: 0.045
+  animDuration: 0.42
+  trayScale: 1
+  manager: {fileID: 8323266689323263563}
+  interactable: {fileID: 5003742045615946215}
+  partRenderers:
+  - {fileID: 767031672875943831}
+  readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
+  lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
+--- !u!1 &7199771833814798566
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5116242631094280716}
+  - component: {fileID: 6132649467358516631}
+  - component: {fileID: 755438362863607217}
+  - component: {fileID: 5567420118270877451}
+  - component: {fileID: 8399479922397656266}
+  - component: {fileID: 7351214318711113717}
+  m_Layer: 0
+  m_Name: Battery_Screw_02
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5116242631094280716
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7199771833814798566}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -0.12356165, y: -0.036325995, z: 0.010137498}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1715453053349109216}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &6132649467358516631
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7199771833814798566}
+  m_Mesh: {fileID: 4300000, guid: a07f431cd1bd8b14c9b8144659e88701, type: 2}
+--- !u!23 &755438362863607217
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7199771833814798566}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: -2012340793478223765, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  - {fileID: -7725541314474739581, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &5567420118270877451
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7199771833814798566}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.014, y: 0.014, z: 0.018}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &8399479922397656266
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7199771833814798566}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a35f6cfbfba9b548aaa00d52cfe8a50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.XR.Interaction.Toolkit::UnityEngine.XR.Interaction.Toolkit.Interactables.XRSimpleInteractable
+  m_InteractionManager: {fileID: 0}
+  m_Colliders:
+  - {fileID: 5567420118270877451}
+  m_InteractionLayers:
+    m_Bits: 1
+  m_DistanceCalculationMode: 1
+  m_SelectMode: 0
+  m_FocusMode: 1
+  m_CustomReticle: {fileID: 0}
+  m_AllowGazeInteraction: 0
+  m_AllowGazeSelect: 0
+  m_OverrideGazeTimeToSelect: 0
+  m_GazeTimeToSelect: 0.5
+  m_OverrideTimeToAutoDeselectGaze: 0
+  m_TimeToAutoDeselectGaze: 3
+  m_AllowGazeAssistance: 0
+  m_FirstHoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastHoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstSelectEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastSelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_SelectEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_SelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstFocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastFocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Activated:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Deactivated:
+    m_PersistentCalls:
+      m_Calls: []
+  m_StartingHoverFilters: []
+  m_StartingSelectFilters: []
+  m_StartingInteractionStrengthFilters: []
+  m_AutoFindParentInteractableInHierarchy: 0
+  m_ParentInteractableObject: {fileID: 0}
+--- !u!114 &7351214318711113717
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7199771833814798566}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5557095bf8eacd71e81fa40532446f6c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.XR.LaptopDisassemblyPart
+  displayName: Sekrup Baterai 02
+  requiresScrewdriver: 1
+  isScrew: 1
+  removePrerequisites:
+  - {fileID: 3753333426499514627}
+  - {fileID: 4445208490642141777}
+  liftDistance: 0.045
+  animDuration: 0.42
+  trayScale: 1
+  manager: {fileID: 8323266689323263563}
+  interactable: {fileID: 8399479922397656266}
+  partRenderers:
+  - {fileID: 755438362863607217}
+  readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
+  lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
+--- !u!1 &7808221520190057467
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1044859499525147261}
+  - component: {fileID: 4805480972909651493}
+  - component: {fileID: 8291961250627435182}
+  - component: {fileID: 7167850632814386408}
+  - component: {fileID: 1672269412430575273}
+  - component: {fileID: 102801736001038331}
+  m_Layer: 0
+  m_Name: Thermal_Screw_03
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1044859499525147261
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7808221520190057467}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -0.0012842363, y: -0.020524967, z: -0.0004400015}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7717229879861266896}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &4805480972909651493
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7808221520190057467}
+  m_Mesh: {fileID: 4300000, guid: 0a6ea6b55637d504f9e9faf34ad25762, type: 2}
+--- !u!23 &8291961250627435182
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7808221520190057467}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: -302085263677703943, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  - {fileID: 8816861475881226059, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  - {fileID: -7725541314474739581, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  - {fileID: -2012340793478223765, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &7167850632814386408
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7808221520190057467}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.014, y: 0.014, z: 0.018}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &1672269412430575273
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7808221520190057467}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a35f6cfbfba9b548aaa00d52cfe8a50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.XR.Interaction.Toolkit::UnityEngine.XR.Interaction.Toolkit.Interactables.XRSimpleInteractable
+  m_InteractionManager: {fileID: 0}
+  m_Colliders:
+  - {fileID: 7167850632814386408}
+  m_InteractionLayers:
+    m_Bits: 1
+  m_DistanceCalculationMode: 1
+  m_SelectMode: 0
+  m_FocusMode: 1
+  m_CustomReticle: {fileID: 0}
+  m_AllowGazeInteraction: 0
+  m_AllowGazeSelect: 0
+  m_OverrideGazeTimeToSelect: 0
+  m_GazeTimeToSelect: 0.5
+  m_OverrideTimeToAutoDeselectGaze: 0
+  m_TimeToAutoDeselectGaze: 3
+  m_AllowGazeAssistance: 0
+  m_FirstHoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastHoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstSelectEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastSelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_SelectEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_SelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstFocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastFocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Activated:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Deactivated:
+    m_PersistentCalls:
+      m_Calls: []
+  m_StartingHoverFilters: []
+  m_StartingSelectFilters: []
+  m_StartingInteractionStrengthFilters: []
+  m_AutoFindParentInteractableInHierarchy: 0
+  m_ParentInteractableObject: {fileID: 0}
+--- !u!114 &102801736001038331
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7808221520190057467}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5557095bf8eacd71e81fa40532446f6c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.XR.LaptopDisassemblyPart
+  displayName: Sekrup Heatsink 03
+  requiresScrewdriver: 1
+  isScrew: 1
+  removePrerequisites:
+  - {fileID: 3753333426499514627}
+  liftDistance: 0.045
+  animDuration: 0.42
+  trayScale: 1
+  manager: {fileID: 8323266689323263563}
+  interactable: {fileID: 1672269412430575273}
+  partRenderers:
+  - {fileID: 8291961250627435182}
+  readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
+  lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
+--- !u!1 &8326268878433448547
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5106794770284873844}
+  - component: {fileID: 5365455423147894528}
+  - component: {fileID: 1969700479673206672}
+  - component: {fileID: 1849926771046216394}
+  - component: {fileID: 7282325007000331575}
+  - component: {fileID: 6265011257305814333}
+  m_Layer: 0
+  m_Name: Thermal_Screw_02
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5106794770284873844
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8326268878433448547}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -0.027816784, y: 0.044271037, z: -0.002080001}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7717229879861266896}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &5365455423147894528
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8326268878433448547}
+  m_Mesh: {fileID: 4300000, guid: 5030effcf20b333488b4a1d32e95926e, type: 2}
+--- !u!23 &1969700479673206672
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8326268878433448547}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: -302085263677703943, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  - {fileID: 8816861475881226059, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  - {fileID: -7725541314474739581, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  - {fileID: -2012340793478223765, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &1849926771046216394
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8326268878433448547}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.014, y: 0.014, z: 0.018}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &7282325007000331575
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8326268878433448547}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a35f6cfbfba9b548aaa00d52cfe8a50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.XR.Interaction.Toolkit::UnityEngine.XR.Interaction.Toolkit.Interactables.XRSimpleInteractable
+  m_InteractionManager: {fileID: 0}
+  m_Colliders:
+  - {fileID: 1849926771046216394}
+  m_InteractionLayers:
+    m_Bits: 1
+  m_DistanceCalculationMode: 1
+  m_SelectMode: 0
+  m_FocusMode: 1
+  m_CustomReticle: {fileID: 0}
+  m_AllowGazeInteraction: 0
+  m_AllowGazeSelect: 0
+  m_OverrideGazeTimeToSelect: 0
+  m_GazeTimeToSelect: 0.5
+  m_OverrideTimeToAutoDeselectGaze: 0
+  m_TimeToAutoDeselectGaze: 3
+  m_AllowGazeAssistance: 0
+  m_FirstHoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastHoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstSelectEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastSelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_SelectEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_SelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstFocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastFocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Activated:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Deactivated:
+    m_PersistentCalls:
+      m_Calls: []
+  m_StartingHoverFilters: []
+  m_StartingSelectFilters: []
+  m_StartingInteractionStrengthFilters: []
+  m_AutoFindParentInteractableInHierarchy: 0
+  m_ParentInteractableObject: {fileID: 0}
+--- !u!114 &6265011257305814333
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8326268878433448547}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5557095bf8eacd71e81fa40532446f6c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.XR.LaptopDisassemblyPart
+  displayName: Sekrup Heatsink 02
+  requiresScrewdriver: 1
+  isScrew: 1
+  removePrerequisites:
+  - {fileID: 3753333426499514627}
+  liftDistance: 0.045
+  animDuration: 0.42
+  trayScale: 1
+  manager: {fileID: 8323266689323263563}
+  interactable: {fileID: 7282325007000331575}
+  partRenderers:
+  - {fileID: 1969700479673206672}
+  readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
+  lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!1 &8801738490102983570
 GameObject:
   m_ObjectHideFlags: 0
@@ -260,6 +2245,14 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -2580988231347829557, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -325340305548798354, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
       propertyPath: m_Name
       value: Laptop_LOQ15IRX9
@@ -273,6 +2266,33 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
       insertIndex: -1
       addedObject: {fileID: 8622880832462353671}
+    - targetCorrespondingSourceObject: {fileID: 7007393634625921852, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4807304261790906316}
+    - targetCorrespondingSourceObject: {fileID: 7007393634625921852, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5116242631094280716}
+    - targetCorrespondingSourceObject: {fileID: 7007393634625921852, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4071062394236361848}
+    - targetCorrespondingSourceObject: {fileID: 7007393634625921852, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2239155777251368362}
+    - targetCorrespondingSourceObject: {fileID: -7068158113447872756, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7646169800668083997}
+    - targetCorrespondingSourceObject: {fileID: -7068158113447872756, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5106794770284873844}
+    - targetCorrespondingSourceObject: {fileID: -7068158113447872756, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1044859499525147261}
+    - targetCorrespondingSourceObject: {fileID: -7068158113447872756, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4933464017137292648}
+    - targetCorrespondingSourceObject: {fileID: -7068158113447872756, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7355158373410766042}
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
       insertIndex: -1
@@ -663,6 +2683,9 @@ MonoBehaviour:
   - {fileID: 9178943027558961387}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &2789577616085502617
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -795,6 +2818,9 @@ MonoBehaviour:
   - {fileID: 5264850080004496740}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &1078737238350710645
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -816,11 +2842,6 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.014, y: 0.014, z: 0.018}
   m_Center: {x: -0.000000007450581, y: -0.000000013282523, z: -0.00065750163}
---- !u!23 &497617454027553893 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: 8076682996969964217, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &738496523205580547 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 8993242844630755807, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
@@ -926,6 +2947,9 @@ MonoBehaviour:
   - {fileID: 6363329251045585672}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &6664073363299332546
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -1052,6 +3076,9 @@ MonoBehaviour:
   - {fileID: 7302728603202268728}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &247584716866659901
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -1073,11 +3100,6 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.014, y: 0.014, z: 0.018}
   m_Center: {x: 0, y: -0.00000001654215, z: 0.0026199971}
---- !u!23 &885674698693784267 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: -379625738539889641, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
 --- !u!23 &922418214772617772 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: -415221295788946192, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
@@ -1194,6 +3216,9 @@ MonoBehaviour:
   - {fileID: 9059445562086200952}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &7019038501574646392
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -1215,39 +3240,9 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.15537047, y: 0.0989299, z: 0.018}
   m_Center: {x: -0.00011242926, y: -0.00018826548, z: 0.0025074985}
---- !u!23 &1004608099912726824 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: -360053042503317516, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
---- !u!23 &1260209630264679313 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: 7461595897550234957, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
---- !u!23 &1609307888685367258 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: 6963876652566610182, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
---- !u!23 &1707295653773304917 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: -2215691520559523191, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
---- !u!23 &1957130253710333062 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: -1308049897364215206, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
---- !u!23 &2108823878626632643 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: -1462037989496759009, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
---- !u!23 &2322310132355626374 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: -2969208240483251366, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+--- !u!4 &1715453053349109216 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 7007393634625921852, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
   m_PrefabInstance: {fileID: 8570842761627811548}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &2420235224658649634 stripped
@@ -1348,7 +3343,10 @@ MonoBehaviour:
   removePrerequisites:
   - {fileID: 3753333426499514627}
   - {fileID: 4445208490642141777}
-  - {fileID: 4644748545177037377}
+  - {fileID: 5509659362566791292}
+  - {fileID: 7351214318711113717}
+  - {fileID: 8687531073817362897}
+  - {fileID: 1586374567078779050}
   liftDistance: 0.045
   animDuration: 0.42
   trayScale: 0.55
@@ -1358,6 +3356,9 @@ MonoBehaviour:
   - {fileID: 207236708185876682}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &3606378451605447079
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -1382,11 +3383,6 @@ BoxCollider:
 --- !u!23 &2527744419272239063 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 6189522849560992011, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
---- !u!23 &2640443513629954788 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: 5932786030291217464, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
   m_PrefabInstance: {fileID: 8570842761627811548}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &2736712424841575394 stripped
@@ -1495,6 +3491,9 @@ MonoBehaviour:
   - {fileID: 7778758271632564882}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &4230017743545768477
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -1519,11 +3518,6 @@ BoxCollider:
 --- !u!23 &2818719508260117851 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 5904177749802836871, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
---- !u!23 &2825450677120260681 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: -3330477349196110699, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
   m_PrefabInstance: {fileID: 8570842761627811548}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &2975274192220477505 stripped
@@ -1631,6 +3625,9 @@ MonoBehaviour:
   - {fileID: 4187864180823775599}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &7775330044188728263
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -1757,6 +3754,9 @@ MonoBehaviour:
   - {fileID: 8553719465407742668}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &2623542374420463440
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -1885,6 +3885,9 @@ MonoBehaviour:
   - {fileID: 2818719508260117851}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &2289818244841650573
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -2012,6 +4015,9 @@ MonoBehaviour:
   - {fileID: 3903264873241327257}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &4015044841906309732
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -2033,11 +4039,6 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.016, y: 0.016, z: 0.016}
   m_Center: {x: 0.0000000018626451, y: 0.0000000069849193, z: -0.0000000017462298}
---- !u!23 &3171923892122296839 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: -2669174506172736293, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &3402828824646978478 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 6469569151215514994, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
@@ -2144,6 +4145,9 @@ MonoBehaviour:
   - {fileID: 4562085131379877779}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &8991391237061812387
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -2165,21 +4169,6 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.016, y: 0.049491838, z: 0.016}
   m_Center: {x: 0, y: 0.000000013038516, z: -9.313226e-10}
---- !u!23 &3545848441170627143 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: -4051935325951052645, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
---- !u!23 &3650240250620476170 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: -4298261158703577642, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
---- !u!23 &3700479532177853341 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: -4203126654868048575, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
 --- !u!23 &3767901903885216900 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 4808585209309368920, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
@@ -2195,24 +4184,9 @@ MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 4673309986141669445, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
   m_PrefabInstance: {fileID: 8570842761627811548}
   m_PrefabAsset: {fileID: 0}
---- !u!23 &3927736176644658724 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: 4644301015533136120, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
---- !u!23 &4055109396229501489 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: 5672112851491622125, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
 --- !u!23 &4187864180823775599 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: -3679572441398974541, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
---- !u!23 &4391157868877987750 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: 5332621242076725626, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
   m_PrefabInstance: {fileID: 8570842761627811548}
   m_PrefabAsset: {fileID: 0}
 --- !u!23 &4562085131379877779 stripped
@@ -2325,6 +4299,9 @@ MonoBehaviour:
   - {fileID: 6733026125953376635}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &2977151568984376887
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -2349,11 +4326,6 @@ BoxCollider:
 --- !u!23 &4813402717806350698 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 3764275159036522422, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
---- !u!23 &4847500847034428714 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: -5353644975136844810, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
   m_PrefabInstance: {fileID: 8570842761627811548}
   m_PrefabAsset: {fileID: 0}
 --- !u!23 &4983058674991060923 stripped
@@ -2467,6 +4439,9 @@ MonoBehaviour:
   - {fileID: 4983058674991060923}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &2452922549669215139
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -2600,6 +4575,9 @@ MonoBehaviour:
   - {fileID: 7366017310471307878}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &8629147962374041384
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -2733,6 +4711,9 @@ MonoBehaviour:
   - {fileID: 7500849494414204629}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &6274470081977190847
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -2860,6 +4841,9 @@ MonoBehaviour:
   - {fileID: 962943982038256390}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &118002604970503900
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -2987,6 +4971,9 @@ MonoBehaviour:
   - {fileID: 6409201458086447744}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &6872208257487702655
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -3119,6 +5106,9 @@ MonoBehaviour:
   - {fileID: 7300318046822715973}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &6727640251876623019
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -3140,16 +5130,6 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.016659185, y: 0.016, z: 0.016}
   m_Center: {x: -0.000000007450581, y: -0.0000000044237822, z: -9.313226e-10}
---- !u!23 &5906663374127135136 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: 2812901625065490300, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
---- !u!23 &6072247382054691481 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: 2500963196222299205, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &6191869749045223200 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -6693421414514531844, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
@@ -3256,6 +5236,9 @@ MonoBehaviour:
   - {fileID: 8956202226385967108}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &6519056155673698407
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -3387,6 +5370,9 @@ MonoBehaviour:
   - {fileID: 8640058651686184685}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &1808533757077996075
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -3411,16 +5397,6 @@ BoxCollider:
 --- !u!23 &6409201458086447744 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 3315721143752930396, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
---- !u!23 &6600648395944235536 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: 3272980765680315596, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
---- !u!23 &6655188645539814344 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: 3074334408477549844, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
   m_PrefabInstance: {fileID: 8570842761627811548}
   m_PrefabAsset: {fileID: 0}
 --- !u!23 &6733026125953376635 stripped
@@ -3536,6 +5512,9 @@ MonoBehaviour:
   - {fileID: 5763254167900080833}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &2265941763173631469
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -3682,6 +5661,9 @@ MonoBehaviour:
   - {fileID: 7318660394237944604}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &5612185356963056380
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -3813,6 +5795,9 @@ MonoBehaviour:
   - {fileID: 2527744419272239063}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &7743841169711414018
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -3839,9 +5824,9 @@ MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 2227486087116726281, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
   m_PrefabInstance: {fileID: 8570842761627811548}
   m_PrefabAsset: {fileID: 0}
---- !u!23 &7565758655864275982 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: 2166013156091837138, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
+--- !u!4 &7717229879861266896 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -7068158113447872756, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
   m_PrefabInstance: {fileID: 8570842761627811548}
   m_PrefabAsset: {fileID: 0}
 --- !u!23 &7778758271632564882 stripped
@@ -3954,6 +5939,9 @@ MonoBehaviour:
   - {fileID: 8084025579803221744}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &1490136319845145902
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -3975,11 +5963,6 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.014, y: 0.014, z: 0.018}
   m_Center: {x: 0, y: -0.000000013282523, z: 0.0026199964}
---- !u!23 &8053381785476963217 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: 1815685142580634957, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
 --- !u!23 &8084025579803221744 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: -8736426392312733652, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
@@ -4091,7 +6074,11 @@ MonoBehaviour:
   - {fileID: 4574944214097791721}
   - {fileID: 5576265745667613759}
   - {fileID: 1855031767247509749}
-  - {fileID: 7099762555578825768}
+  - {fileID: 2142886077218126588}
+  - {fileID: 6265011257305814333}
+  - {fileID: 102801736001038331}
+  - {fileID: 6848971758105344889}
+  - {fileID: 3455299199738713534}
   liftDistance: 0.045
   animDuration: 0.42
   trayScale: 0.55
@@ -4103,6 +6090,9 @@ MonoBehaviour:
   - {fileID: 7338230714340023854}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &599900223768645187
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -4124,24 +6114,9 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.31358021, y: 0.14982666, z: 0.016}
   m_Center: {x: -0.0047555864, y: -0.011154078, z: -0.0003600011}
---- !u!23 &8302795694530527766 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: 416781588302347466, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
---- !u!23 &8534598368351785463 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: 36376155564093227, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
 --- !u!23 &8553719465407742668 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 19468623356935184, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
-  m_PrefabInstance: {fileID: 8570842761627811548}
-  m_PrefabAsset: {fileID: 0}
---- !u!23 &8598671015371480582 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: 118603974804218074, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
   m_PrefabInstance: {fileID: 8570842761627811548}
   m_PrefabAsset: {fileID: 0}
 --- !u!23 &8640058651686184685 stripped
@@ -4170,6 +6145,7 @@ MonoBehaviour:
   inspectController: {fileID: 7100000000000000003}
   screwdriver: {fileID: 0}
   removedPartsTray: {fileID: 3090679578595068084}
+  screwTrayDish: {fileID: 0}
   statusLabel: {fileID: 4331856310142258069}
   parts:
   - {fileID: 3163557302753680892}
@@ -4184,7 +6160,6 @@ MonoBehaviour:
   - {fileID: 9215473973109599359}
   - {fileID: 3753333426499514627}
   - {fileID: 4445208490642141777}
-  - {fileID: 4644748545177037377}
   - {fileID: 2676666651386971337}
   - {fileID: 8562542223546573149}
   - {fileID: 1461641567922312529}
@@ -4197,17 +6172,100 @@ MonoBehaviour:
   - {fileID: 4574944214097791721}
   - {fileID: 5576265745667613759}
   - {fileID: 1855031767247509749}
-  - {fileID: 7099762555578825768}
   - {fileID: 2391607248924808099}
   - {fileID: 2597906835655078924}
   - {fileID: 5452371447652911541}
+  - {fileID: 5509659362566791292}
+  - {fileID: 7351214318711113717}
+  - {fileID: 8687531073817362897}
+  - {fileID: 1586374567078779050}
+  - {fileID: 2142886077218126588}
+  - {fileID: 6265011257305814333}
+  - {fileID: 102801736001038331}
+  - {fileID: 6848971758105344889}
+  - {fileID: 3455299199738713534}
   screwTouchRadius: 0.032
+  screwAimMaxDistance: 0.65
+  screwAimRayRadius: 0.018
+  holeAimRayRadius: 0.032
+  holeSeatRadius: 0.055
   screwTouchCooldown: 0.6
   trayColumns: 3
   traySpacingX: 0.095
   traySpacingZ: 0.085
   hapticAmplitude: 0.3
   hapticDuration: 0.06
+--- !u!114 &7100000000000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8804723936098026381}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4c9b847271294e02b959cc04a03706fa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.Gameplay.MissionManager
+  disassemblyManager: {fileID: 8323266689323263563}
+  thermalPasteZone: {fileID: 7100000000000000002}
+  batteryPartName: Baterai
+  ramPartName: Modul RAM
+  heatsinkPartName: Modul Cooling & Heatsink
+  autoStartRandomOnStart: 1
+  minRepeatSpacing: 1
+  missionCatalog: []
+--- !u!114 &7100000000000000002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8804723936098026381}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ca56601a464c4bc5b24efde0928ff4cd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.Gameplay.ThermalPasteZone
+  disassemblyManager: {fileID: 8323266689323263563}
+  heatsinkPartName: Modul Cooling & Heatsink
+  oldPasteVisual: {fileID: 0}
+  freshPasteVisual: {fileID: 0}
+  pasteInteractionCollider: {fileID: 0}
+  pasteInteractable: {fileID: 0}
+  requireCleaningBeforeApply: 1
+  desktopInteractDistance: 3.5
+--- !u!114 &7100000000000000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8804723936098026381}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8081b91086a4d2f8680f4e28d97fb7b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.XR.LaptopTopDownInspectController
+  xrOrigin: {fileID: 0}
+  chairSeat: {fileID: 0}
+  desktopFallback: {fileID: 0}
+  headCollisionBlocker: {fileID: 0}
+  story: {fileID: 0}
+  focusTarget: {fileID: 0}
+  focusLocalOffset: {x: 0, y: 0.015, z: 0}
+  desktopInspectHeight: 0.35
+  desktopBackOffset: 0.015
+  vrInspectHeight: 0.34
+  vrBackOffset: 0.02
+  tiltXrOriginForErgonomicView: 1
+  transitionDuration: 0.45
+  vrLeanRadius: 0.35
+  vrLeanHeight: 0.25
+  toggleKey: 19
+  xrToggleHand: 512
+  toggleCooldown: 0.35
+  maxStandingTriggerDistance: 2.6
 --- !u!1 &8910725959110102213 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -8261710474084503015, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
@@ -4313,6 +6371,9 @@ MonoBehaviour:
   - {fileID: 922418214772617772}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &3805157243173371674
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -4450,6 +6511,9 @@ MonoBehaviour:
   - {fileID: 5174496538955779790}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &3741409222877601719
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -4578,6 +6642,9 @@ MonoBehaviour:
   - {fileID: 4813402717806350698}
   readyEmissionColor: {r: 0.12, g: 0.52, b: 0.65, a: 1}
   lockedEmissionColor: {r: 0.55, g: 0.18, b: 0.08, a: 1}
+  screwHighlightIntensity: 2.8
+  partHighlightIntensity: 1.4
+  maxInteractDistance: 0.9
 --- !u!65 &1214511811438564734
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -4604,70 +6671,3 @@ MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 690150366079020599, guid: 50c0725c27f349e3495bc6496c228c56, type: 3}
   m_PrefabInstance: {fileID: 8570842761627811548}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &7100000000000000001
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8804723936098026381}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c9b847271294e02b959cc04a03706fa, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.Gameplay.MissionManager
-  disassemblyManager: {fileID: 8323266689323263563}
-  thermalPasteZone: {fileID: 7100000000000000002}
-  batteryPartName: Baterai
-  ramPartName: Modul RAM
-  heatsinkPartName: Modul Cooling & Heatsink
-  autoStartRandomOnStart: 1
-  missionCatalog: []
---- !u!114 &7100000000000000002
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8804723936098026381}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ca56601a464c4bc5b24efde0928ff4cd, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.Gameplay.ThermalPasteZone
-  disassemblyManager: {fileID: 8323266689323263563}
-  heatsinkPartName: Modul Cooling & Heatsink
-  oldPasteVisual: {fileID: 0}
-  freshPasteVisual: {fileID: 0}
-  requireCleaningBeforeApply: 1
---- !u!114 &7100000000000000003
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8804723936098026381}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b8081b91086a4d2f8680f4e28d97fb7b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::XRFixIt.XR.LaptopTopDownInspectController
-  xrOrigin: {fileID: 0}
-  chairSeat: {fileID: 0}
-  desktopFallback: {fileID: 0}
-  headCollisionBlocker: {fileID: 0}
-  story: {fileID: 0}
-  focusTarget: {fileID: 0}
-  focusLocalOffset: {x: 0, y: 0.015, z: 0}
-  desktopInspectHeight: 0.35
-  desktopBackOffset: 0.015
-  vrInspectHeight: 0.34
-  vrBackOffset: 0.02
-  tiltXrOriginForErgonomicView: 1
-  transitionDuration: 0.45
-  vrLeanRadius: 0.35
-  vrLeanHeight: 0.25
-  toggleKey: 19
-  xrToggleHand: 512
-  toggleCooldown: 0.35
-  maxStandingTriggerDistance: 2.6
