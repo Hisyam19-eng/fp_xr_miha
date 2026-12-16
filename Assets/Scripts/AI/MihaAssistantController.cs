@@ -158,6 +158,10 @@ namespace XRFixIt.AI
                 disassemblyManager.OnCarriedScrewChanged += QueueGuidance;
                 disassemblyManager.OnHeldPartChanged += QueueGuidance;
             }
+            if (story != null)
+            {
+                story.OnBoardMissionOffered += QueueGuidance;
+            }
             CabinetDoorController.OnAnyDoorStateChanged += QueueCabinetDoorGuidance;
             SparePartItem.OnAnyItemStateChanged += QueueSparePartGuidance;
             guidancePending = true;
@@ -176,6 +180,10 @@ namespace XRFixIt.AI
                 disassemblyManager.OnPartInstalled -= QueueGuidance;
                 disassemblyManager.OnCarriedScrewChanged -= QueueGuidance;
                 disassemblyManager.OnHeldPartChanged -= QueueGuidance;
+            }
+            if (story != null)
+            {
+                story.OnBoardMissionOffered -= QueueGuidance;
             }
             CabinetDoorController.OnAnyDoorStateChanged -= QueueCabinetDoorGuidance;
             SparePartItem.OnAnyItemStateChanged -= QueueSparePartGuidance;
@@ -857,6 +865,7 @@ namespace XRFixIt.AI
             string roomLayoutContext =
                 "Meja kerja berada di depan kursi; laptop Lenovo LOQ 15IRX9 ada di tengah meja kerja. " +
                 "Obeng dan wadah sekrup berada di atas meja kerja di samping laptop. " +
+                "Papan Misi (papan memo gabus) menempel di dinding tepat di depan meja kerja; catatan order servis baru akan muncul di papan ini setelah misi selesai. " +
                 "Lemari stok komponen berpintu dua berada di sebelah kiri meja kerja (Rak Atas = Pasta Termal CPU, Rak Tengah = Modul RAM baru, Rak Bawah = Baterai laptop baru). " +
                 "Pintu masuk klien berada di sisi ruangan untuk menerima klien saat ada ketukan pintu. " +
                 $"Kontrol saat ini ({(DesktopFallbackLocomotion.IsXRDisplayActive() ? "Mode VR" : "Mode Non-VR Desktop")}): " +
@@ -903,7 +912,7 @@ namespace XRFixIt.AI
                 StoryPhase.ClientComplaint => "Fase ClientComplaint: Klien sedang menyampaikan keluhan laptopnya.",
                 StoryPhase.WaitingAtDesk => "Fase WaitingAtDesk: Klien sudah memberi tugas. Pemain harus duduk di kursi depan meja kerja untuk mulai memperbaiki laptop.",
                 StoryPhase.Working => "Fase Working: Pemain sedang mengerjakan perbaikan laptop di meja kerja.",
-                StoryPhase.Completed => "Fase Completed: Misi perbaikan selesai. Pemain dapat memilih 'Ambil Misi Baru' untuk menerima klien berikutnya.",
+                StoryPhase.Completed => "Fase Completed: Misi perbaikan selesai. Pemain bebas istirahat atau mengambil catatan order misi baru yang tertempel di Papan Misi (papan memo gabus di dinding depan meja) untuk memanggil klien berikutnya.",
                 _ => "Status cerita tidak diketahui."
             };
         }
@@ -1018,8 +1027,8 @@ namespace XRFixIt.AI
             if (missionManager != null && missionManager.Status == MissionStatus.Completed)
             {
                 return missionManager.HasCompletedAllUniqueMissions
-                    ? "Semua kasus sudah selesai! Pilih Ambil Misi Baru kalau mau lanjut lagi."
-                    : "Misi selesai! Pilih Ambil Misi Baru untuk kasus berikutnya.";
+                    ? "Semua kasus sudah selesai! Ambil order baru di Papan Misi kalau mau lanjut lagi."
+                    : "Misi selesai! Istirahat dulu atau ambil order baru di Papan Misi saat siap.";
             }
 
             string button = GetActiveMicButtonLabel();
@@ -1044,6 +1053,19 @@ namespace XRFixIt.AI
 
             if (missionManager.Status == MissionStatus.Completed)
             {
+                MissionBoardController board = story != null ? story.MissionBoard : null;
+                if (board != null && board.IsOfferVisible)
+                {
+                    guidanceTarget = null;
+                    guideToHomePosition = false;
+                    customGuidanceWorldPos = board.OfferWorldCenter;
+                    guidanceUntil = Time.unscaledTime + 7f;
+                    EnsureTargetMarker();
+                    targetMarker.gameObject.SetActive(true);
+                    SetSubtitle($"Ambil catatan \"{board.OfferedMission.title}\" di Papan Misi saat kamu siap lanjut.");
+                    return;
+                }
+
                 ClearGuidance();
                 SetSubtitle(BuildIdleHint());
                 return;

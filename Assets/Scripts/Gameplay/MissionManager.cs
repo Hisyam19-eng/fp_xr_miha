@@ -261,6 +261,13 @@ namespace XRFixIt.Gameplay
             return result;
         }
 
+        /// <summary>Returns the mission definition for <paramref name="missionType"/> (initializing defaults if needed).</summary>
+        public RepairMissionDefinition GetMissionDefinition(RepairMissionType missionType)
+        {
+            EnsureDefaultCatalog();
+            return FindDefinition(missionType);
+        }
+
         /// <summary>Starts the specified repair mission type.</summary>
         public RepairMissionDefinition StartMission(RepairMissionType missionType)
         {
@@ -448,7 +455,7 @@ namespace XRFixIt.Gameplay
             }
 
             string completionHint = Status == MissionStatus.Completed
-                ? " User sudah menyelesaikan misi ini dan dapat memilih 'Ambil Misi Baru' untuk mengambil misi berikutnya."
+                ? " User sudah menyelesaikan misi ini. Catatan order misi berikutnya sudah tertempel di Papan Misi (papan gabus di dinding depan meja); user bisa istirahat dulu atau mengambil catatan di Papan Misi kapan saja saat siap."
                 : string.Empty;
 
             return $"Misi aktif: {ActiveMission.title} ({ActiveMission.missionType}), " +

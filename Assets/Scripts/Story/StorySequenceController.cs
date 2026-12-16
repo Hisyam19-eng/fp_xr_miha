@@ -136,11 +136,12 @@ namespace XRFixIt.Story
         private bool doorOpened;
         private bool deskReadyTriggered;
         private bool awaitingNextMissionChoice;
+        private RepairMissionType? pendingBoardMissionType;
         private XROrigin xrOrigin;
         private Camera playerCamera;
         private LaptopDisassemblyManager disassemblyManager;
         private LaptopTopDownInspectController inspectController;
-        private MissionCompletionPanel completionPanel;
+        private MissionBoardController missionBoard;
         private AudioClip previewDoorKnock;
         private Collider doorCollider;
         private Renderer[] doorHighlightRenderers;
@@ -169,17 +170,23 @@ namespace XRFixIt.Story
               CurrentPhase == StoryPhase.Completed) &&
              (dialogueManager == null || !dialogueManager.IsPlaying));
 
-        /// <summary>True after a mission and its completion dialogue finish so the player can choose a new mission.</summary>
+        /// <summary>True after a mission and its completion dialogue finish so the player can take the next mission from the board.</summary>
         public bool CanTakeNextMission =>
             CurrentPhase == StoryPhase.Completed &&
             awaitingNextMissionChoice &&
             (dialogueManager == null || !dialogueManager.IsPlaying);
 
-        /// <summary>True while the post-mission modal choice panel is displayed in front of the player.</summary>
-        public bool IsMissionChoiceModalOpen => completionPanel != null && completionPanel.IsModalOpen;
+        /// <summary>Always false now that post-mission choices are handled diegetically on the corkboard instead of a blocking modal.</summary>
+        public bool IsMissionChoiceModalOpen => false;
+
+        /// <summary>Active corkboard mission board controller.</summary>
+        public MissionBoardController MissionBoard => missionBoard;
 
         /// <summary>Raised whenever the story transitions to a new phase.</summary>
         public event Action<StoryPhase> OnPhaseChanged;
+
+        /// <summary>Raised when a new randomized mission note is pinned to the corkboard.</summary>
+        public event Action<RepairMissionDefinition> OnBoardMissionOffered;
 
         private void Awake()
         {
@@ -189,11 +196,12 @@ namespace XRFixIt.Story
             if (backsoundManager == null) backsoundManager = FindAnyObjectByType<BacksoundManager>();
             disassemblyManager = FindAnyObjectByType<LaptopDisassemblyManager>();
             inspectController = FindAnyObjectByType<LaptopTopDownInspectController>();
-            completionPanel = GetComponent<MissionCompletionPanel>() ?? FindAnyObjectByType<MissionCompletionPanel>();
-            if (completionPanel == null)
+            missionBoard = GetComponent<MissionBoardController>() ?? FindAnyObjectByType<MissionBoardController>();
+            if (missionBoard == null)
             {
-                completionPanel = gameObject.AddComponent<MissionCompletionPanel>();
+                missionBoard = gameObject.AddComponent<MissionBoardController>();
             }
+            GetComponent<MissionCompletionPanel>()?.HideAll();
             xrOrigin = FindAnyObjectByType<XROrigin>();
             playerCamera = xrOrigin != null ? xrOrigin.Camera : Camera.main;
             doorHighlightBlock = new MaterialPropertyBlock();
@@ -243,7 +251,7 @@ namespace XRFixIt.Story
             }
             SetDoorHighlight(false);
             StopDoorKnocking();
-            completionPanel?.HideAll();
+            missionBoard?.HideOffer();
         }
 
         private void OnDestroy()
@@ -298,7 +306,8 @@ namespace XRFixIt.Story
             doorOpened = false;
             deskReadyTriggered = false;
             awaitingNextMissionChoice = false;
-            completionPanel?.HideAll();
+            pendingBoardMissionType = null;
+            missionBoard?.HideOffer();
             dialogueManager?.SetPrompt(null);
             SetPhase(StoryPhase.WakeUp);
 
@@ -315,15 +324,15 @@ namespace XRFixIt.Story
         }
 
         /// <summary>
-        /// Starts a new client arrival and repair mission after the previous mission has been completed.
-        /// Skips the initial WakeUp intro and goes directly to the next client knocking at the door.
+        /// Starts a new client arrival and repair mission after the previous mission has been completed
+        /// and the player takes the order note from the corkboard.
         /// </summary>
         public bool RequestNextMission()
         {
             if (PauseMenu.IsOpen || !CanTakeNextMission) return false;
 
             awaitingNextMissionChoice = false;
-            completionPanel?.HideAll();
+            missionBoard?.HideOffer();
 
             if (inspectController == null) inspectController = FindAnyObjectByType<LaptopTopDownInspectController>();
             if (inspectController != null && inspectController.IsActive)
@@ -739,9 +748,20 @@ namespace XRFixIt.Story
             RepairMissionType assignedType = RepairMissionType.ReplaceBattery;
             if (missionManager != null)
             {
-                RepairMissionDefinition mission = missionManager.Status != MissionStatus.InProgress
-                    ? missionManager.StartRandomMission()
-                    : missionManager.ActiveMission;
+                RepairMissionDefinition mission;
+                if (missionManager.Status == MissionStatus.InProgress)
+                {
+                    mission = missionManager.ActiveMission;
+                }
+                else if (pendingBoardMissionType.HasValue)
+                {
+                    mission = missionManager.StartMission(pendingBoardMissionType.Value);
+                    pendingBoardMissionType = null;
+                }
+                else
+                {
+                    mission = missionManager.StartRandomMission();
+                }
 
                 if (mission != null) assignedType = mission.missionType;
             }
@@ -786,7 +806,8 @@ namespace XRFixIt.Story
             }
 
             awaitingNextMissionChoice = false;
-            completionPanel?.HideAll();
+            pendingBoardMissionType = null;
+            missionBoard?.HideOffer();
             SetPhase(StoryPhase.Completed);
 
             if (backsoundManager != null) backsoundManager.TransitionToWakeUpBgm();
@@ -809,16 +830,23 @@ namespace XRFixIt.Story
             awaitingNextMissionChoice = true;
             dialogueManager?.SetPrompt(null);
 
-            if (completionPanel == null)
+            if (missionBoard == null)
             {
-                completionPanel = GetComponent<MissionCompletionPanel>() ?? gameObject.AddComponent<MissionCompletionPanel>();
+                missionBoard = GetComponent<MissionBoardController>() ?? FindAnyObjectByType<MissionBoardController>();
+                if (missionBoard == null)
+                {
+                    missionBoard = gameObject.AddComponent<MissionBoardController>();
+                }
             }
-            completionPanel.ShowChoiceModal(completedMission, missionManager, () => RequestNextMission(), HandleRestChosen);
-        }
 
-        private void HandleRestChosen()
-        {
-            dialogueManager?.SetPrompt(null);
+            if (missionManager != null)
+            {
+                RepairMissionType nextType = missionManager.PickNextRandomMissionType();
+                pendingBoardMissionType = nextType;
+                RepairMissionDefinition nextDef = missionManager.GetMissionDefinition(nextType);
+                missionBoard.ShowMissionOffer(nextDef, missionManager, () => RequestNextMission());
+                OnBoardMissionOffered?.Invoke(nextDef);
+            }
         }
 
         private DialogueLine GetComplaintLineForMission(RepairMissionType missionType)
