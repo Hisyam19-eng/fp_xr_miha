@@ -3,6 +3,11 @@
   "apiKey": "sk-or-v1-PASTE_YOUR_OPENROUTER_API_KEY_HERE",
   "sttModel": "google/gemini-2.5-flash",
   "chatModel": "google/gemini-2.5-flash",
+  "ttsModel": "google/gemini-2.5-flash-tts",
+  "ttsVoice": "Kore",
+  "ttsFormat": "wav",
+  "ttsSpeed": 1.0,
+  "enableTts": true,
   "sttLanguage": "id",
   "appTitle": "XRFixIt - Miha Assistant",
   "httpReferer": "https://xrfixit.local"

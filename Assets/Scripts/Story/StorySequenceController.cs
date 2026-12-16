@@ -214,10 +214,27 @@ namespace XRFixIt.Story
 
             if (doorKnockSource == null)
             {
-                doorKnockSource = gameObject.AddComponent<AudioSource>();
+                if (doorInteractable != null)
+                {
+                    GameObject knockEmitter = new GameObject("DoorKnockAudioEmitter");
+                    Vector3 doorPos = doorCollider != null ? doorCollider.bounds.center : doorInteractable.transform.position;
+                    knockEmitter.transform.SetPositionAndRotation(doorPos, doorInteractable.transform.rotation);
+                    knockEmitter.transform.SetParent(doorInteractable.transform, true);
+                    doorKnockSource = knockEmitter.AddComponent<AudioSource>();
+                    doorKnockSource.spatialBlend = 1f;
+                    doorKnockSource.rolloffMode = AudioRolloffMode.Logarithmic;
+                    doorKnockSource.minDistance = 0.6f;
+                    doorKnockSource.maxDistance = 10f;
+                    doorKnockSource.dopplerLevel = 0f;
+                    doorKnockSource.spread = 20f;
+                }
+                else
+                {
+                    doorKnockSource = gameObject.AddComponent<AudioSource>();
+                    doorKnockSource.spatialBlend = 0f;
+                }
                 doorKnockSource.playOnAwake = false;
                 doorKnockSource.loop = false;
-                doorKnockSource.spatialBlend = 0f;
             }
         }
 

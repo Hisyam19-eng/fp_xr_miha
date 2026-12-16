@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using TMPro;
 using Unity.XR.CoreUtils;
 using UnityEngine;
+using XRFixIt.AI;
+using XRFixIt.Art;
 using XRFixIt.Audio;
 using XRFixIt.XR;
 
@@ -33,6 +35,8 @@ namespace XRFixIt.Story
         [Header("Audio")]
         [SerializeField] private AudioSource voiceAudioSource;
         [SerializeField] private BacksoundManager backsoundManager;
+        [SerializeField] private ClientAnimationPresenter clientPresenter;
+        [SerializeField] private MihaAssistantController mihaAssistant;
 
         [Header("Subtitle UI (Optional)")]
         [SerializeField] private GameObject subtitleRoot;
@@ -43,6 +47,8 @@ namespace XRFixIt.Story
         private WorldTextPanel subtitlePanel;
         private Camera playerCamera;
         private string prompt;
+        private AudioSource activeVoiceSource;
+        private float voiceVolume = 1f;
 
         /// <summary>True while a dialogue line or sequence is actively playing.</summary>
         public bool IsPlaying { get; private set; }
@@ -69,12 +75,15 @@ namespace XRFixIt.Story
 
             if (backsoundManager == null)
             {
-                backsoundManager = FindFirstObjectByType<BacksoundManager>();
+                backsoundManager = FindAnyObjectByType<BacksoundManager>();
             }
+
+            if (clientPresenter == null) clientPresenter = FindAnyObjectByType<ClientAnimationPresenter>();
+            if (mihaAssistant == null) mihaAssistant = FindAnyObjectByType<MihaAssistantController>();
 
             if (subtitleLabel == null)
             {
-                playerCamera = FindFirstObjectByType<XROrigin>()?.Camera;
+                playerCamera = FindAnyObjectByType<XROrigin>()?.Camera;
                 subtitlePanel = new WorldTextPanel(transform, "Story Subtitles", 625f, false, maxHeight: 205f);
             }
             SetSubtitleVisible(false);
@@ -93,7 +102,46 @@ namespace XRFixIt.Story
 
         public void SetVoiceVolume(float volume)
         {
-            if (voiceAudioSource != null) voiceAudioSource.volume = Mathf.Clamp01(volume);
+            voiceVolume = Mathf.Clamp01(volume);
+            if (voiceAudioSource != null) voiceAudioSource.volume = voiceVolume;
+            if (activeVoiceSource != null) activeVoiceSource.volume = voiceVolume;
+            if (clientPresenter == null) clientPresenter = FindAnyObjectByType<ClientAnimationPresenter>();
+            if (clientPresenter != null && clientPresenter.VoiceAudioSource != null)
+            {
+                clientPresenter.VoiceAudioSource.volume = voiceVolume;
+            }
+            if (mihaAssistant == null) mihaAssistant = FindAnyObjectByType<MihaAssistantController>();
+            if (mihaAssistant != null)
+            {
+                mihaAssistant.SetVoiceVolume(voiceVolume);
+            }
+        }
+
+        /// <summary>Resolves the 3D spatial AudioSource belonging to <paramref name="speakerName"/> (or 2D fallback).</summary>
+        public AudioSource ResolveSpeakerSource(string speakerName)
+        {
+            if (!string.IsNullOrWhiteSpace(speakerName))
+            {
+                string lower = speakerName.Trim().ToLowerInvariant();
+                if (lower.Contains("klien") || lower.Contains("client") || lower.Contains("customer"))
+                {
+                    if (clientPresenter == null) clientPresenter = FindAnyObjectByType<ClientAnimationPresenter>();
+                    if (clientPresenter != null && clientPresenter.VoiceAudioSource != null)
+                    {
+                        return clientPresenter.VoiceAudioSource;
+                    }
+                }
+                else if (lower.Contains("miha"))
+                {
+                    if (mihaAssistant == null) mihaAssistant = FindAnyObjectByType<MihaAssistantController>();
+                    if (mihaAssistant != null && mihaAssistant.VoiceAudioSource != null)
+                    {
+                        return mihaAssistant.VoiceAudioSource;
+                    }
+                }
+            }
+
+            return voiceAudioSource;
         }
 
         public void SetPrompt(string text)
@@ -138,10 +186,15 @@ namespace XRFixIt.Story
                 playbackCoroutine = null;
             }
 
-            if (voiceAudioSource != null && voiceAudioSource.isPlaying)
+            if (activeVoiceSource != null && activeVoiceSource.isPlaying)
+            {
+                activeVoiceSource.Stop();
+            }
+            if (voiceAudioSource != null && voiceAudioSource != activeVoiceSource && voiceAudioSource.isPlaying)
             {
                 voiceAudioSource.Stop();
             }
+            activeVoiceSource = null;
 
             IsPlaying = false;
             ShowPrompt();
@@ -164,13 +217,25 @@ namespace XRFixIt.Story
                 float waitDuration = Mathf.Max(0.5f, line.fallbackReadDuration);
                 if (line.voiceClip != null)
                 {
-                    voiceAudioSource.clip = line.voiceClip;
-                    voiceAudioSource.Play();
-                    waitDuration = line.voiceClip.length;
+                    if (activeVoiceSource != null && activeVoiceSource.isPlaying)
+                    {
+                        activeVoiceSource.Stop();
+                    }
+                    AudioSource speakerSource = ResolveSpeakerSource(line.speakerName);
+                    if (speakerSource != null)
+                    {
+                        activeVoiceSource = speakerSource;
+                        speakerSource.volume = voiceVolume;
+                        speakerSource.clip = line.voiceClip;
+                        speakerSource.Play();
+                        waitDuration = line.voiceClip.length;
+                    }
                 }
 
                 yield return new WaitForSeconds(waitDuration + Mathf.Max(0f, line.postDelaySeconds));
             }
+
+            activeVoiceSource = null;
 
             IsPlaying = false;
             ShowPrompt();

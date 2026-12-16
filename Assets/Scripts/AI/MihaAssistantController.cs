@@ -6,6 +6,7 @@ using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using XRFixIt.Audio;
 using XRFixIt.Gameplay;
 using XRFixIt.Story;
 using XRFixIt.XR;
@@ -107,9 +108,23 @@ namespace XRFixIt.AI
         private bool guidancePending;
         private string subtitleText;
         private StorySequenceController story;
+        private BacksoundManager backsoundManager;
+        private AudioClip activeTtsClip;
+        private bool isDuckingBgm;
+        private float voiceVolume = 1f;
         private bool storyPaused;
 
         public MihaAssistantState State { get; private set; } = MihaAssistantState.Idle;
+
+        /// <summary>3D spatial AudioSource positioned on Miha's floating body (shared by story dialogue and OpenRouter TTS).</summary>
+        public AudioSource VoiceAudioSource
+        {
+            get
+            {
+                EnsureAudioSource();
+                return voiceAudioSource;
+            }
+        }
 
         /// <summary>True when OpenRouter API key is loaded and ready for STT + LLM calls.</summary>
         public bool IsAiConfigured => config != null && config.CanMakeRequests;
@@ -127,6 +142,7 @@ namespace XRFixIt.AI
             if (missionManager == null) missionManager = FindAnyObjectByType<MissionManager>();
             if (xrOrigin == null) xrOrigin = FindAnyObjectByType<XROrigin>();
             story = FindAnyObjectByType<StorySequenceController>();
+            backsoundManager = FindAnyObjectByType<BacksoundManager>();
 
             EnsureAudioSource();
             EnsureSubtitleLabel();
@@ -138,6 +154,7 @@ namespace XRFixIt.AI
 
         private void OnDestroy()
         {
+            StopActiveTtsPlayback();
             if (clearanceProbe != null)
             {
                 Destroy(clearanceProbe.gameObject);
@@ -199,7 +216,27 @@ namespace XRFixIt.AI
             activeMicDevice = null;
             if (recordingClip != null) Destroy(recordingClip);
             recordingClip = null;
+            StopActiveTtsPlayback();
             State = MihaAssistantState.Idle;
+        }
+
+        private void StopActiveTtsPlayback()
+        {
+            if (voiceAudioSource != null && activeTtsClip != null && voiceAudioSource.clip == activeTtsClip)
+            {
+                if (voiceAudioSource.isPlaying) voiceAudioSource.Stop();
+                voiceAudioSource.clip = null;
+            }
+            if (activeTtsClip != null)
+            {
+                Destroy(activeTtsClip);
+                activeTtsClip = null;
+            }
+            if (isDuckingBgm)
+            {
+                isDuckingBgm = false;
+                if (backsoundManager != null) backsoundManager.SetDucking(false);
+            }
         }
 
         private void Start()
@@ -460,7 +497,8 @@ namespace XRFixIt.AI
 
         public void SetVoiceVolume(float volume)
         {
-            if (voiceAudioSource != null) voiceAudioSource.volume = Mathf.Clamp01(volume);
+            voiceVolume = Mathf.Clamp01(volume);
+            if (voiceAudioSource != null) voiceAudioSource.volume = voiceVolume;
         }
 
         // ---------------------------------------------------------------- public API
@@ -817,11 +855,71 @@ namespace XRFixIt.AI
             State = MihaAssistantState.Speaking;
             SetSubtitle($"Miha: {assistantReply}");
 
+            float shownAt = Time.unscaledTime;
             float displaySeconds = Mathf.Clamp(
                 assistantReply.Length * 0.065f,
                 minAnswerDisplaySeconds,
                 maxAnswerDisplaySeconds);
-            yield return new WaitForSecondsRealtime(displaySeconds);
+
+            bool playedTts = false;
+            if (config != null && config.enableTts)
+            {
+                AudioClip ttsClip = null;
+                string ttsError = null;
+                yield return OpenRouterClient.SynthesizeSpeechAsync(
+                    config,
+                    assistantReply,
+                    clip => ttsClip = clip,
+                    err => ttsError = err);
+
+                if (ttsClip != null)
+                {
+                    StopActiveTtsPlayback();
+                    EnsureAudioSource();
+                    activeTtsClip = ttsClip;
+                    voiceAudioSource.volume = voiceVolume;
+                    voiceAudioSource.clip = ttsClip;
+
+                    if (backsoundManager == null) backsoundManager = FindAnyObjectByType<BacksoundManager>();
+                    if (backsoundManager != null)
+                    {
+                        backsoundManager.SetDucking(true);
+                        isDuckingBgm = true;
+                    }
+
+                    voiceAudioSource.Play();
+                    playedTts = true;
+
+                    float audioEndBudget = Time.unscaledTime + Mathf.Max(ttsClip.length + 1.5f, minAnswerDisplaySeconds);
+                    while (voiceAudioSource != null && activeTtsClip == ttsClip &&
+                           (voiceAudioSource.isPlaying || PauseMenu.IsOpen) &&
+                           Time.unscaledTime < audioEndBudget)
+                    {
+                        yield return null;
+                    }
+
+                    yield return new WaitForSecondsRealtime(0.35f);
+                    float elapsedTotal = Time.unscaledTime - shownAt;
+                    if (elapsedTotal < minAnswerDisplaySeconds)
+                    {
+                        yield return new WaitForSecondsRealtime(minAnswerDisplaySeconds - elapsedTotal);
+                    }
+                    StopActiveTtsPlayback();
+                }
+                else if (!string.IsNullOrEmpty(ttsError))
+                {
+                    Debug.LogWarning($"[MihaAssistant] TTS OpenRouter gagal (fallback teks): {ttsError}");
+                }
+            }
+
+            if (!playedTts)
+            {
+                float remaining = displaySeconds - (Time.unscaledTime - shownAt);
+                if (remaining > 0.05f)
+                {
+                    yield return new WaitForSecondsRealtime(remaining);
+                }
+            }
 
             State = MihaAssistantState.Idle;
             SetSubtitle(BuildIdleHint());
@@ -992,12 +1090,23 @@ namespace XRFixIt.AI
 
         private void EnsureAudioSource()
         {
-            if (voiceAudioSource == null) voiceAudioSource = GetComponent<AudioSource>();
-            if (voiceAudioSource == null) voiceAudioSource = gameObject.AddComponent<AudioSource>();
+            if (voiceAudioSource == null) voiceAudioSource = GetComponentInChildren<AudioSource>(true);
+            if (voiceAudioSource == null)
+            {
+                GameObject emitter = new GameObject("MihaVoiceEmitter");
+                emitter.transform.SetParent(transform, false);
+                emitter.transform.localPosition = new Vector3(0f, 0.045f, 0f);
+                voiceAudioSource = emitter.AddComponent<AudioSource>();
+            }
             voiceAudioSource.playOnAwake = false;
-            voiceAudioSource.spatialBlend = 1f; // 3D spatial audio coming from Miha
-            voiceAudioSource.minDistance = 0.6f;
+            voiceAudioSource.loop = false;
+            voiceAudioSource.spatialBlend = 1f; // 3D spatial audio coming from Miha's floating body
+            voiceAudioSource.rolloffMode = AudioRolloffMode.Logarithmic;
+            voiceAudioSource.minDistance = 0.45f;
             voiceAudioSource.maxDistance = 8f;
+            voiceAudioSource.dopplerLevel = 0f;
+            voiceAudioSource.spread = 25f;
+            voiceAudioSource.volume = voiceVolume;
         }
 
         private void EnsureSubtitleLabel()

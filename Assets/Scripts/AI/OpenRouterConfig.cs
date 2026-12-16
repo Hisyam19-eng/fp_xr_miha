@@ -17,6 +17,11 @@ namespace XRFixIt.AI
         public string apiKey = "";
         public string sttModel = "google/gemini-2.5-flash";
         public string chatModel = "google/gemini-2.5-flash";
+        public string ttsModel = "google/gemini-2.5-flash-tts";
+        public string ttsVoice = "Kore";
+        public string ttsFormat = "wav";
+        public float ttsSpeed = 1.0f;
+        public bool enableTts = true;
         public string sttLanguage = "id";
         public string appTitle = "XRFixIt - Miha Assistant";
         public string httpReferer = "https://xrfixit.local";
@@ -36,6 +41,17 @@ namespace XRFixIt.AI
 
         public string EffectiveChatModel =>
             string.IsNullOrWhiteSpace(chatModel) ? "google/gemini-2.5-flash" : chatModel.Trim();
+
+        public string EffectiveTtsModel =>
+            string.IsNullOrWhiteSpace(ttsModel) ? "google/gemini-2.5-flash-tts" : ttsModel.Trim();
+
+        public string EffectiveTtsVoice =>
+            string.IsNullOrWhiteSpace(ttsVoice) ? "Kore" : ttsVoice.Trim();
+
+        public string EffectiveTtsFormat =>
+            string.IsNullOrWhiteSpace(ttsFormat) ? "wav" : ttsFormat.Trim().ToLowerInvariant();
+
+        public float EffectiveTtsSpeed => Mathf.Clamp(ttsSpeed <= 0f ? 1.0f : ttsSpeed, 0.5f, 2.0f);
     }
 
     /// <summary>
@@ -122,6 +138,14 @@ namespace XRFixIt.AI
                 if (!string.IsNullOrWhiteSpace(parsed.apiKey)) target.apiKey = parsed.apiKey.Trim();
                 if (!string.IsNullOrWhiteSpace(parsed.sttModel)) target.sttModel = parsed.sttModel.Trim();
                 if (!string.IsNullOrWhiteSpace(parsed.chatModel)) target.chatModel = parsed.chatModel.Trim();
+                if (!string.IsNullOrWhiteSpace(parsed.ttsModel)) target.ttsModel = parsed.ttsModel.Trim();
+                if (!string.IsNullOrWhiteSpace(parsed.ttsVoice)) target.ttsVoice = parsed.ttsVoice.Trim();
+                if (!string.IsNullOrWhiteSpace(parsed.ttsFormat)) target.ttsFormat = parsed.ttsFormat.Trim();
+                if (parsed.ttsSpeed > 0f) target.ttsSpeed = parsed.ttsSpeed;
+                if (json.IndexOf("\"enableTts\"", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    target.enableTts = parsed.enableTts;
+                }
                 if (!string.IsNullOrWhiteSpace(parsed.sttLanguage)) target.sttLanguage = parsed.sttLanguage.Trim();
                 if (!string.IsNullOrWhiteSpace(parsed.appTitle)) target.appTitle = parsed.appTitle.Trim();
                 if (!string.IsNullOrWhiteSpace(parsed.httpReferer)) target.httpReferer = parsed.httpReferer.Trim();

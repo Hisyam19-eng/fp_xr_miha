@@ -14,6 +14,14 @@ namespace XRFixIt.Art
         [SerializeField] private AnimatedArtDoor roomDoor;
         [SerializeField] private float walkDuration = 2.2f;
         [SerializeField] private float transferDuration = 1.1f;
+        [Header("Spatial Voice Audio")]
+        [SerializeField] private AudioSource voiceAudioSource;
+        [SerializeField] private float voiceMinDistance = 0.45f;
+        [SerializeField] private float voiceMaxDistance = 9.0f;
+        [SerializeField] private float voiceSpreadDegrees = 25f;
+        [SerializeField] private float mouthUpOffsetMeters = 0.24f;
+        [SerializeField] private float mouthForwardOffsetMeters = 0.10f;
+
         private ClientHandIK handIK;
         private Transform laptop;
         private Vector3 laptopDeskPosition;
@@ -28,6 +36,16 @@ namespace XRFixIt.Art
         private bool clientSpeaking;
         private Camera playerCamera;
         private Renderer[] laptopRenderers;
+
+        /// <summary>3D spatial AudioSource attached to the client's mouth/head bone.</summary>
+        public AudioSource VoiceAudioSource
+        {
+            get
+            {
+                EnsureVoiceAudioSource();
+                return voiceAudioSource;
+            }
+        }
 
         private void Awake()
         {
@@ -47,6 +65,53 @@ namespace XRFixIt.Art
             }
             entryPosition = transform.position;
             entryRotation = transform.rotation;
+            EnsureVoiceAudioSource();
+        }
+
+        private void EnsureVoiceAudioSource()
+        {
+            if (voiceAudioSource != null)
+            {
+                ConfigureSpatialVoiceSource(voiceAudioSource);
+                return;
+            }
+
+            if (animator == null) animator = GetComponentInChildren<Animator>();
+            Transform headBone = animator != null && animator.isHuman
+                ? animator.GetBoneTransform(HumanBodyBones.Head)
+                : null;
+
+            GameObject emitterGo = new GameObject("ClientMouthVoiceEmitter");
+            if (headBone != null)
+            {
+                // Place in world space first, then parent with worldPositionStays=true so high FBX bone scale (~42.9x) never distorts the mouth offset.
+                Vector3 mouthWorldPos = headBone.position
+                    + headBone.up * mouthUpOffsetMeters
+                    + headBone.forward * mouthForwardOffsetMeters;
+                emitterGo.transform.SetPositionAndRotation(mouthWorldPos, headBone.rotation);
+                emitterGo.transform.SetParent(headBone, true);
+            }
+            else
+            {
+                emitterGo.transform.SetParent(transform, false);
+                emitterGo.transform.localPosition = new Vector3(0f, 1.48f, mouthForwardOffsetMeters);
+            }
+
+            voiceAudioSource = emitterGo.AddComponent<AudioSource>();
+            ConfigureSpatialVoiceSource(voiceAudioSource);
+        }
+
+        private void ConfigureSpatialVoiceSource(AudioSource source)
+        {
+            if (source == null) return;
+            source.playOnAwake = false;
+            source.loop = false;
+            source.spatialBlend = 1f;
+            source.rolloffMode = AudioRolloffMode.Logarithmic;
+            source.minDistance = Mathf.Max(0.1f, voiceMinDistance);
+            source.maxDistance = Mathf.Max(source.minDistance + 0.5f, voiceMaxDistance);
+            source.dopplerLevel = 0f;
+            source.spread = voiceSpreadDegrees;
         }
         private void OnEnable()
         {

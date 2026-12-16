@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -242,6 +243,218 @@ namespace XRFixIt.AI
 
             string json = JsonUtility.ToJson(payload);
             yield return PostChatCompletionRawJson(config, json, "LLM", onSuccess, onError);
+        }
+
+        /// <summary>
+        /// Synthesizes spoken audio for Miha's reply via OpenRouter /audio/speech.
+        /// Automatically handles WAV, raw 24 kHz 16-bit PCM, and MP3 fallback, returning a mono AudioClip
+        /// ready for 3D spatial playback on Miha's AudioSource.
+        /// </summary>
+        public static IEnumerator SynthesizeSpeechAsync(
+            OpenRouterConfigData config,
+            string text,
+            Action<AudioClip> onSuccess,
+            Action<string> onError)
+        {
+            if (config == null || !config.CanMakeRequests || !config.enableTts)
+            {
+                onError?.Invoke("TTS OpenRouter tidak aktif atau belum dikonfigurasi.");
+                yield break;
+            }
+
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                onError?.Invoke("Teks TTS kosong.");
+                yield break;
+            }
+
+            string preferredFormat = config.EffectiveTtsFormat;
+            string[] formatsToTry = preferredFormat == "wav"
+                ? new[] { "wav", "pcm", "mp3" }
+                : preferredFormat == "pcm"
+                    ? new[] { "pcm", "wav", "mp3" }
+                    : new[] { preferredFormat, "wav", "pcm" };
+
+            string lastError = "TTS gagal menghasilkan audio.";
+            for (int attempt = 0; attempt < formatsToTry.Length; attempt++)
+            {
+                string fmt = formatsToTry[attempt];
+                AudioClip decoded = null;
+                string attemptErr = null;
+                long statusCode = 0;
+
+                yield return RequestSpeechFormatAsync(
+                    config,
+                    text.Trim(),
+                    fmt,
+                    clip => decoded = clip,
+                    (code, err) =>
+                    {
+                        statusCode = code;
+                        attemptErr = err;
+                    });
+
+                if (decoded != null)
+                {
+                    onSuccess?.Invoke(decoded);
+                    yield break;
+                }
+
+                lastError = string.IsNullOrEmpty(attemptErr) ? lastError : attemptErr;
+                // Only retry another response_format on client format errors (400/415/422) or decode mismatch.
+                if (statusCode == 401 || statusCode == 402 || statusCode == 403 || statusCode == 429)
+                {
+                    break;
+                }
+            }
+
+            onError?.Invoke(lastError);
+        }
+
+        private static IEnumerator RequestSpeechFormatAsync(
+            OpenRouterConfigData config,
+            string text,
+            string responseFormat,
+            Action<AudioClip> onSuccess,
+            Action<long, string> onError)
+        {
+            StringBuilder sb = new StringBuilder(text.Length + 256);
+            sb.Append('{');
+            sb.Append("\"model\":\"").Append(EscapeJson(config.EffectiveTtsModel)).Append("\",");
+            sb.Append("\"input\":\"").Append(EscapeJson(text)).Append("\",");
+            if (!string.IsNullOrWhiteSpace(config.EffectiveTtsVoice))
+            {
+                sb.Append("\"voice\":\"").Append(EscapeJson(config.EffectiveTtsVoice)).Append("\",");
+            }
+            sb.Append("\"response_format\":\"").Append(EscapeJson(responseFormat)).Append("\",");
+            sb.Append("\"speed\":").Append(config.EffectiveTtsSpeed.ToString("0.##", CultureInfo.InvariantCulture));
+            sb.Append('}');
+
+            string url = $"{config.NormalizedBaseUrl}/audio/speech";
+            using (UnityWebRequest req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST))
+            {
+                byte[] bodyRaw = Encoding.UTF8.GetBytes(sb.ToString());
+                req.uploadHandler = new UploadHandlerRaw(bodyRaw);
+                req.downloadHandler = new DownloadHandlerBuffer();
+                req.SetRequestHeader("Content-Type", "application/json");
+                ApplyCommonHeaders(req, config);
+                req.timeout = DefaultTimeoutSeconds;
+
+                yield return req.SendWebRequest();
+
+                byte[] data = req.downloadHandler != null ? req.downloadHandler.data : null;
+                if (req.result != UnityWebRequest.Result.Success)
+                {
+                    string bodyText = data != null && data.Length > 0 ? Encoding.UTF8.GetString(data) : string.Empty;
+                    string apiMsg = TryExtractErrorMessage(bodyText);
+                    string detail = string.IsNullOrEmpty(apiMsg) ? req.error : apiMsg;
+                    onError?.Invoke(req.responseCode, $"OpenRouter TTS error ({req.responseCode}): {detail}");
+                    yield break;
+                }
+
+                if (data == null || data.Length < 16)
+                {
+                    onError?.Invoke(req.responseCode, "Respons audio TTS kosong.");
+                    yield break;
+                }
+
+                string contentType = (req.GetResponseHeader("Content-Type") ?? string.Empty).ToLowerInvariant();
+                if (contentType.Contains("application/json") || data[0] == (byte)'{')
+                {
+                    string jsonText = Encoding.UTF8.GetString(data);
+                    string apiMsg = TryExtractErrorMessage(jsonText);
+                    onError?.Invoke(req.responseCode, string.IsNullOrEmpty(apiMsg) ? "Respons TTS bukan audio." : apiMsg);
+                    yield break;
+                }
+
+                // 1) WAV (RIFF header)
+                if (IsRiffWav(data))
+                {
+                    AudioClip wavClip = WavUtility.ToAudioClip(data, "MihaTtsReply", forceMono: true);
+                    if (wavClip != null)
+                    {
+                        onSuccess?.Invoke(wavClip);
+                        yield break;
+                    }
+                }
+
+                // 2) Raw 16-bit 24 kHz mono PCM
+                if (contentType.Contains("pcm") || (responseFormat == "pcm" && !IsLikelyMp3(data, contentType)))
+                {
+                    AudioClip pcmClip = WavUtility.FromPcmBytes(data, 1, 24000, "MihaTtsReply", forceMono: true);
+                    if (pcmClip != null)
+                    {
+                        onSuccess?.Invoke(pcmClip);
+                        yield break;
+                    }
+                }
+
+                // 3) MP3 / MPEG fallback via UnityWebRequestMultimedia
+                if (IsLikelyMp3(data, contentType) || responseFormat == "mp3")
+                {
+                    AudioClip mp3Clip = null;
+                    yield return DecodeCompressedAudioAsync(data, ".mp3", AudioType.MPEG, c => mp3Clip = c);
+                    if (mp3Clip != null)
+                    {
+                        onSuccess?.Invoke(mp3Clip);
+                        yield break;
+                    }
+                }
+
+                onError?.Invoke(req.responseCode, $"Format audio TTS tidak didukung ({contentType}, {data.Length} bytes).");
+            }
+        }
+
+        private static bool IsRiffWav(byte[] data)
+        {
+            return data != null && data.Length >= 12 &&
+                   data[0] == (byte)'R' && data[1] == (byte)'I' && data[2] == (byte)'F' && data[3] == (byte)'F' &&
+                   data[8] == (byte)'W' && data[9] == (byte)'A' && data[10] == (byte)'V' && data[11] == (byte)'E';
+        }
+
+        private static bool IsLikelyMp3(byte[] data, string contentType)
+        {
+            if (!string.IsNullOrEmpty(contentType) && (contentType.Contains("mpeg") || contentType.Contains("mp3")))
+            {
+                return true;
+            }
+            if (data == null || data.Length < 3) return false;
+            bool hasId3 = data[0] == (byte)'I' && data[1] == (byte)'D' && data[2] == (byte)'3';
+            bool hasFrameSync = data[0] == 0xFF && (data[1] & 0xE0) == 0xE0;
+            return hasId3 || hasFrameSync;
+        }
+
+        private static IEnumerator DecodeCompressedAudioAsync(
+            byte[] audioBytes,
+            string extension,
+            AudioType audioType,
+            Action<AudioClip> onDecoded)
+        {
+            string tempPath = Path.Combine(Application.temporaryCachePath, $"miha_tts_{Guid.NewGuid():N}{extension}");
+            try
+            {
+                File.WriteAllBytes(tempPath, audioBytes);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[OpenRouterClient] Gagal menulis file temp TTS: {ex.Message}");
+                onDecoded?.Invoke(null);
+                yield break;
+            }
+
+            string fileUri = new Uri(tempPath).AbsoluteUri;
+            using (UnityWebRequest audioReq = UnityWebRequestMultimedia.GetAudioClip(fileUri, audioType))
+            {
+                yield return audioReq.SendWebRequest();
+                AudioClip clip = null;
+                if (audioReq.result == UnityWebRequest.Result.Success)
+                {
+                    clip = DownloadHandlerAudioClip.GetContent(audioReq);
+                    if (clip != null) clip.name = "MihaTtsReply";
+                }
+                try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+                onDecoded?.Invoke(clip);
+            }
         }
 
         private static IEnumerator PostChatCompletionRawJson(

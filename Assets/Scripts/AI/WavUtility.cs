@@ -53,8 +53,8 @@ namespace XRFixIt.AI
             }
         }
 
-        /// <summary>Decodes a 16-bit PCM WAV buffer into a Unity AudioClip.</summary>
-        public static AudioClip ToAudioClip(byte[] wavBytes, string clipName = "MihaTTS")
+        /// <summary>Decodes a 16-bit PCM WAV buffer into a Unity AudioClip (optionally downmixed to mono for 3D spatialization).</summary>
+        public static AudioClip ToAudioClip(byte[] wavBytes, string clipName = "MihaTTS", bool forceMono = false)
         {
             if (wavBytes == null || wavBytes.Length < 44) return null;
 
@@ -106,18 +106,40 @@ namespace XRFixIt.AI
                     }
                 }
 
-                return FromPcmBytes(pcmData, channels, sampleRate, clipName);
+                return FromPcmBytes(pcmData, channels, sampleRate, clipName, forceMono);
             }
         }
 
         /// <summary>Decodes interleaved 16-bit little-endian PCM from the voice service.</summary>
-        public static AudioClip FromPcmBytes(byte[] pcmData, int channels, int sampleRate, string clipName)
+        public static AudioClip FromPcmBytes(byte[] pcmData, int channels, int sampleRate, string clipName, bool forceMono = false)
         {
             if (pcmData == null || pcmData.Length < 2 || channels <= 0 || sampleRate <= 0)
                 return null;
 
             int frameCount = pcmData.Length / 2 / channels;
             if (frameCount <= 0) return null;
+
+            if (forceMono && channels > 1)
+            {
+                float[] monoSamples = new float[frameCount];
+                float invChannels = 1f / channels;
+                for (int frame = 0; frame < frameCount; frame++)
+                {
+                    float sum = 0f;
+                    int frameBase = frame * channels;
+                    for (int ch = 0; ch < channels; ch++)
+                    {
+                        int offset = (frameBase + ch) * 2;
+                        short sample = (short)(pcmData[offset] | (pcmData[offset + 1] << 8));
+                        sum += sample / 32768f;
+                    }
+                    monoSamples[frame] = sum * invChannels;
+                }
+
+                AudioClip monoClip = AudioClip.Create(clipName, frameCount, 1, sampleRate, false);
+                monoClip.SetData(monoSamples, 0);
+                return monoClip;
+            }
 
             float[] floatSamples = new float[frameCount * channels];
             for (int i = 0; i < floatSamples.Length; i++)
