@@ -205,12 +205,22 @@ namespace XRFixIt.XR
             if (State != DisassemblyPartState.HeldByHand || holdingAttach == null) return;
 
             Quaternion targetRot = holdingAttach.rotation * holdRotationOffset;
-            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * 18f);
+            Quaternion nextRot = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * 18f);
+            transform.rotation = nextRot;
 
             Vector3 desiredCenter = holdingAttach.position + holdingAttach.forward * 0.04f;
             Vector3 centerOffset = WorldCenter - transform.position;
             Vector3 targetPivot = desiredCenter - centerOffset;
-            transform.position = Vector3.Lerp(transform.position, targetPivot, Time.deltaTime * 20f);
+            Vector3 nextPos = Vector3.Lerp(transform.position, targetPivot, Time.deltaTime * 20f);
+
+            HeldSurfaceCollisionGuard.ResolveHeldObjectPosition(
+                transform,
+                PartCollider,
+                nextPos,
+                nextRot,
+                out Vector3 clampedPos,
+                skinMargin: 0.003f);
+            transform.position = clampedPos;
         }
 
         /// <summary>Updates collider availability (active only while laptop inspection is active).</summary>
@@ -274,6 +284,16 @@ namespace XRFixIt.XR
             transform.SetParent(null, true);
             transform.localScale = homeWorldScale;
             holdRotationOffset = Quaternion.Inverse(attach.rotation) * homeWorldRotation;
+            if (HeldSurfaceCollisionGuard.ResolveHeldObjectPosition(
+                transform,
+                PartCollider,
+                transform.position,
+                transform.rotation,
+                out Vector3 safePos,
+                skinMargin: 0.003f))
+            {
+                transform.position = safePos;
+            }
             State = DisassemblyPartState.HeldByHand;
         }
 

@@ -71,6 +71,8 @@ namespace XRFixIt.XR
         private Material aimLineMaterial;
         private GameObject aimReticle;
         private Material aimReticleMaterial;
+        private Collider primaryCollider;
+        private SurfaceClampingGrabTransformer surfaceClampTransformer;
 
         /// <summary>True while a VR controller or hand is holding the screwdriver.</summary>
         public bool IsHeld => grabInteractable != null && grabInteractable.isSelected;
@@ -171,6 +173,8 @@ namespace XRFixIt.XR
             propertyBlock = new MaterialPropertyBlock();
             if (grabInteractable == null) grabInteractable = GetComponent<XRGrabInteractable>();
             if (toolRigidbody == null) toolRigidbody = GetComponent<Rigidbody>();
+            primaryCollider = GetComponent<Collider>();
+            if (primaryCollider == null) primaryCollider = GetComponentInChildren<Collider>(true);
             if (toolRenderers == null || toolRenderers.Length == 0)
             {
                 toolRenderers = GetComponentsInChildren<Renderer>(true);
@@ -182,6 +186,7 @@ namespace XRFixIt.XR
             homePosition = transform.position;
             homeRotation = transform.rotation;
             hasHomePose = true;
+            ConfigureAntiClippingPhysics();
             CreateSpinIndicator();
             EnsurePhysicalGravity();
         }
@@ -218,6 +223,12 @@ namespace XRFixIt.XR
 
         private void OnDestroy()
         {
+            if (grabInteractable != null && surfaceClampTransformer != null)
+            {
+                grabInteractable.RemoveSingleGrabTransformer(surfaceClampTransformer);
+                grabInteractable.RemoveMultipleGrabTransformer(surfaceClampTransformer);
+                surfaceClampTransformer = null;
+            }
             if (aimLine != null) Destroy(aimLine.gameObject);
             if (aimReticle != null) Destroy(aimReticle);
             if (aimLineMaterial != null) Destroy(aimLineMaterial);
@@ -263,6 +274,7 @@ namespace XRFixIt.XR
             pendingTriggerClick = false;
             spinBurstUntil = 0f;
             SetAimPointerVisible(false);
+            HeldSurfaceCollisionGuard.DepenetrateRigidbodyIfNeeded(toolRigidbody, primaryCollider, 0.002f);
             EnsurePhysicalGravity();
 
             if (hasHomePose)
@@ -326,6 +338,7 @@ namespace XRFixIt.XR
             pendingTriggerClick = false;
             spinBurstUntil = 0f;
             SetAimPointerVisible(false);
+            HeldSurfaceCollisionGuard.DepenetrateRigidbodyIfNeeded(toolRigidbody, primaryCollider, 0.002f);
             EnsurePhysicalGravity();
             if (toolRigidbody != null && Mathf.Abs(Vector3.Dot(transform.forward, Vector3.up)) > 0.65f)
             {
@@ -362,6 +375,32 @@ namespace XRFixIt.XR
             if (toolRigidbody == null || IsHeld) return;
             if (toolRigidbody.isKinematic) toolRigidbody.isKinematic = false;
             if (!toolRigidbody.useGravity) toolRigidbody.useGravity = true;
+        }
+
+        private void ConfigureAntiClippingPhysics()
+        {
+            if (toolRigidbody != null)
+            {
+                toolRigidbody.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+                toolRigidbody.interpolation = RigidbodyInterpolation.Interpolate;
+                toolRigidbody.solverIterations = Mathf.Max(toolRigidbody.solverIterations, 12);
+                toolRigidbody.solverVelocityIterations = Mathf.Max(toolRigidbody.solverVelocityIterations, 4);
+            }
+
+            if (grabInteractable != null)
+            {
+                grabInteractable.limitLinearVelocity = true;
+                grabInteractable.maxLinearVelocityDelta = 9f;
+                grabInteractable.limitAngularVelocity = true;
+                grabInteractable.maxAngularVelocityDelta = 18f;
+
+                if (surfaceClampTransformer == null)
+                {
+                    surfaceClampTransformer = new SurfaceClampingGrabTransformer(primaryCollider, 0.002f);
+                    grabInteractable.AddSingleGrabTransformer(surfaceClampTransformer);
+                    grabInteractable.AddMultipleGrabTransformer(surfaceClampTransformer);
+                }
+            }
         }
 
         private bool IsHoldingHandTriggerPressed()

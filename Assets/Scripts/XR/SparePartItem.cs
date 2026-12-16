@@ -114,6 +114,8 @@ namespace XRFixIt.XR
         private float lastAttemptFeedbackTime = -10f;
         private MaterialPropertyBlock propertyBlock;
         private Collider[] itemColliders;
+        private Collider primaryCollider;
+        private SurfaceClampingGrabTransformer surfaceClampTransformer;
         private XROrigin xrOrigin;
         private StorySequenceController story;
         private LaptopTopDownInspectController inspectController;
@@ -158,6 +160,7 @@ namespace XRFixIt.XR
                 itemRenderers = GetComponentsInChildren<Renderer>(true);
             }
             itemColliders = GetComponentsInChildren<Collider>(true);
+            primaryCollider = (itemColliders != null && itemColliders.Length > 0) ? itemColliders[0] : GetComponent<Collider>();
 
             ResolveSceneReferences();
             CaptureShelfPose();
@@ -168,6 +171,17 @@ namespace XRFixIt.XR
             ResolveSceneReferences();
             CaptureShelfPose();
             ParkOnShelfKinematic();
+            ConfigureAntiClippingPhysics();
+        }
+
+        private void OnDestroy()
+        {
+            if (grabInteractable != null && surfaceClampTransformer != null)
+            {
+                grabInteractable.RemoveSingleGrabTransformer(surfaceClampTransformer);
+                grabInteractable.RemoveMultipleGrabTransformer(surfaceClampTransformer);
+                surfaceClampTransformer = null;
+            }
         }
 
         private void OnEnable()
@@ -465,8 +479,18 @@ namespace XRFixIt.XR
             Transform camT = cam.transform;
             Vector3 desiredPos = camT.TransformPoint(offset);
             Quaternion desiredRot = camT.rotation * Quaternion.Euler(10f, -25f, 0f);
-            transform.position = Vector3.Lerp(transform.position, desiredPos, Time.deltaTime * 16f);
-            transform.rotation = Quaternion.Slerp(transform.rotation, desiredRot, Time.deltaTime * 16f);
+            Quaternion nextRot = Quaternion.Slerp(transform.rotation, desiredRot, Time.deltaTime * 16f);
+            transform.rotation = nextRot;
+
+            Vector3 nextPos = Vector3.Lerp(transform.position, desiredPos, Time.deltaTime * 16f);
+            HeldSurfaceCollisionGuard.ResolveHeldObjectPosition(
+                transform,
+                primaryCollider,
+                nextPos,
+                nextRot,
+                out Vector3 clampedPos,
+                skinMargin: 0.003f);
+            transform.position = clampedPos;
         }
 
         private void HandleDesktopHeldActions()
@@ -628,10 +652,37 @@ namespace XRFixIt.XR
 
             if (itemRigidbody != null)
             {
+                HeldSurfaceCollisionGuard.DepenetrateRigidbodyIfNeeded(itemRigidbody, primaryCollider, 0.0025f);
                 itemRigidbody.isKinematic = false;
                 itemRigidbody.useGravity = true;
             }
             OnAnyItemStateChanged?.Invoke(this);
+        }
+
+        private void ConfigureAntiClippingPhysics()
+        {
+            if (itemRigidbody != null)
+            {
+                itemRigidbody.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+                itemRigidbody.interpolation = RigidbodyInterpolation.Interpolate;
+                itemRigidbody.solverIterations = Mathf.Max(itemRigidbody.solverIterations, 12);
+                itemRigidbody.solverVelocityIterations = Mathf.Max(itemRigidbody.solverVelocityIterations, 4);
+            }
+
+            if (grabInteractable != null)
+            {
+                grabInteractable.limitLinearVelocity = true;
+                grabInteractable.maxLinearVelocityDelta = 9f;
+                grabInteractable.limitAngularVelocity = true;
+                grabInteractable.maxAngularVelocityDelta = 18f;
+
+                if (surfaceClampTransformer == null)
+                {
+                    surfaceClampTransformer = new SurfaceClampingGrabTransformer(primaryCollider, 0.0025f);
+                    grabInteractable.AddSingleGrabTransformer(surfaceClampTransformer);
+                    grabInteractable.AddMultipleGrabTransformer(surfaceClampTransformer);
+                }
+            }
         }
 
         private void SendHaptic(IXRInteractor interactor)
