@@ -886,6 +886,20 @@ namespace XRFixIt.AI
             AppendHistory(userText, assistantReply);
             OnAnswerReceived?.Invoke(assistantReply);
 
+            AudioClip ttsClip = null;
+            string ttsError = null;
+            if (config != null && config.enableTts)
+            {
+                // Stay in Thinking state while synthesizing voice so text and audio appear together
+                // without a 4-second silent gap or accidental Y-press cancellation.
+                SetSubtitle($"Kamu: \"{userText}\"\nMiha sedang menyiapkan suara...");
+                yield return OpenRouterClient.SynthesizeSpeechAsync(
+                    config,
+                    assistantReply,
+                    clip => ttsClip = clip,
+                    err => ttsError = err);
+            }
+
             State = MihaAssistantState.Speaking;
             SetSubtitle($"Miha: {assistantReply}");
 
@@ -896,54 +910,47 @@ namespace XRFixIt.AI
                 maxAnswerDisplaySeconds);
 
             bool playedTts = false;
-            if (config != null && config.enableTts)
+            if (ttsClip != null)
             {
-                AudioClip ttsClip = null;
-                string ttsError = null;
-                yield return OpenRouterClient.SynthesizeSpeechAsync(
-                    config,
-                    assistantReply,
-                    clip => ttsClip = clip,
-                    err => ttsError = err);
+                StopActiveTtsPlayback();
+                EnsureAudioSource();
+                activeTtsClip = ttsClip;
+                voiceAudioSource.gameObject.SetActive(true);
+                voiceAudioSource.enabled = true;
+                voiceAudioSource.mute = false;
+                voiceAudioSource.volume = voiceVolume;
+                voiceAudioSource.clip = ttsClip;
 
-                if (ttsClip != null)
+                if (backsoundManager == null) backsoundManager = FindAnyObjectByType<BacksoundManager>();
+                if (backsoundManager != null)
                 {
-                    StopActiveTtsPlayback();
-                    EnsureAudioSource();
-                    activeTtsClip = ttsClip;
-                    voiceAudioSource.volume = voiceVolume;
-                    voiceAudioSource.clip = ttsClip;
-
-                    if (backsoundManager == null) backsoundManager = FindAnyObjectByType<BacksoundManager>();
-                    if (backsoundManager != null)
-                    {
-                        backsoundManager.SetDucking(true);
-                        isDuckingBgm = true;
-                    }
-
-                    voiceAudioSource.Play();
-                    playedTts = true;
-
-                    float audioEndBudget = Time.unscaledTime + Mathf.Max(ttsClip.length + 1.5f, minAnswerDisplaySeconds);
-                    while (voiceAudioSource != null && activeTtsClip == ttsClip &&
-                           (voiceAudioSource.isPlaying || PauseMenu.IsOpen) &&
-                           Time.unscaledTime < audioEndBudget)
-                    {
-                        yield return null;
-                    }
-
-                    yield return new WaitForSecondsRealtime(0.35f);
-                    float elapsedTotal = Time.unscaledTime - shownAt;
-                    if (elapsedTotal < minAnswerDisplaySeconds)
-                    {
-                        yield return new WaitForSecondsRealtime(minAnswerDisplaySeconds - elapsedTotal);
-                    }
-                    StopActiveTtsPlayback();
+                    backsoundManager.SetDucking(true);
+                    isDuckingBgm = true;
                 }
-                else if (!string.IsNullOrEmpty(ttsError))
+
+                voiceAudioSource.Play();
+                playedTts = true;
+                Debug.Log($"[MihaAssistant] Memutar suara TTS Miha ({ttsClip.length:F2}s, {ttsClip.frequency}Hz, vol={voiceAudioSource.volume:F2}, playing={voiceAudioSource.isPlaying}).");
+
+                float audioEndBudget = Time.unscaledTime + Mathf.Max(ttsClip.length + 1.5f, minAnswerDisplaySeconds);
+                while (voiceAudioSource != null && activeTtsClip == ttsClip &&
+                       (voiceAudioSource.isPlaying || PauseMenu.IsOpen) &&
+                       Time.unscaledTime < audioEndBudget)
                 {
-                    Debug.LogWarning($"[MihaAssistant] TTS OpenRouter gagal (fallback teks): {ttsError}");
+                    yield return null;
                 }
+
+                yield return new WaitForSecondsRealtime(0.35f);
+                float elapsedTotal = Time.unscaledTime - shownAt;
+                if (elapsedTotal < minAnswerDisplaySeconds)
+                {
+                    yield return new WaitForSecondsRealtime(minAnswerDisplaySeconds - elapsedTotal);
+                }
+                StopActiveTtsPlayback();
+            }
+            else if (!string.IsNullOrEmpty(ttsError))
+            {
+                Debug.LogWarning($"[MihaAssistant] TTS OpenRouter gagal (fallback teks): {ttsError}");
             }
 
             if (!playedTts)
@@ -1136,7 +1143,7 @@ namespace XRFixIt.AI
             voiceAudioSource.loop = false;
             voiceAudioSource.spatialBlend = 1f; // 3D spatial audio coming from Miha's floating body
             voiceAudioSource.rolloffMode = AudioRolloffMode.Logarithmic;
-            voiceAudioSource.minDistance = 0.45f;
+            voiceAudioSource.minDistance = 0.75f;
             voiceAudioSource.maxDistance = 8f;
             voiceAudioSource.dopplerLevel = 0f;
             voiceAudioSource.spread = 25f;

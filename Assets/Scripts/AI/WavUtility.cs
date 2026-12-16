@@ -76,7 +76,18 @@ namespace XRFixIt.AI
                 {
                     string chunkId = new string(reader.ReadChars(4));
                     int chunkSize = reader.ReadInt32();
-                    if (chunkSize < 0 || stream.Position + chunkSize > stream.Length) break;
+                    long remainingBytes = stream.Length - stream.Position;
+
+                    if (chunkId == "data")
+                    {
+                        int bytesToRead = (chunkSize <= 0 || chunkSize > remainingBytes)
+                            ? (int)remainingBytes
+                            : chunkSize;
+                        pcmData = reader.ReadBytes(bytesToRead);
+                        break;
+                    }
+
+                    if (chunkSize < 0 || chunkSize > remainingBytes) break;
 
                     if (chunkId == "fmt ")
                     {
@@ -95,14 +106,15 @@ namespace XRFixIt.AI
                             return null;
                         }
                     }
-                    else if (chunkId == "data")
-                    {
-                        pcmData = reader.ReadBytes(chunkSize);
-                        break;
-                    }
                     else
                     {
                         stream.Position += chunkSize;
+                    }
+
+                    // RIFF chunks are word-aligned (padded by 1 byte if odd size).
+                    if ((chunkSize & 1) == 1 && stream.Position < stream.Length)
+                    {
+                        stream.Position += 1;
                     }
                 }
 

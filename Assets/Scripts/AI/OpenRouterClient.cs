@@ -364,15 +364,19 @@ namespace XRFixIt.AI
                 }
 
                 lastError = string.IsNullOrEmpty(attemptErr) ? lastError : attemptErr;
-                if (statusCode == 401 || statusCode == 402 || statusCode == 403 || statusCode == 429)
+                if (statusCode == 401 || statusCode == 402 || statusCode == 403)
                 {
                     break;
                 }
             }
 
-            // Automatic fallback to verified OpenRouter speech model if custom ttsModel failed.
-            if (!string.Equals(primaryModel, FallbackTtsModel, StringComparison.OrdinalIgnoreCase))
+            // Automatic fallback to verified OpenRouter speech model/voice if custom ttsModel or ttsVoice failed.
+            bool needsFallback =
+                !string.Equals(primaryModel, FallbackTtsModel, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(primaryVoice, FallbackTtsVoice, StringComparison.OrdinalIgnoreCase);
+            if (needsFallback)
             {
+                Debug.LogWarning($"[OpenRouterClient] TTS primer ({primaryModel}/{primaryVoice}) gagal: {lastError}. Mencoba fallback {FallbackTtsModel}/{FallbackTtsVoice}...");
                 AudioClip fallbackClip = null;
                 string fallbackErr = null;
                 yield return RequestSpeechFormatAsync(
