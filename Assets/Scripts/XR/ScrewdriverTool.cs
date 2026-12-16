@@ -396,9 +396,7 @@ namespace XRFixIt.XR
 
                 if (surfaceClampTransformer == null)
                 {
-                    surfaceClampTransformer = new SurfaceClampingGrabTransformer(primaryCollider, 0.002f);
-                    grabInteractable.AddSingleGrabTransformer(surfaceClampTransformer);
-                    grabInteractable.AddMultipleGrabTransformer(surfaceClampTransformer);
+                    surfaceClampTransformer = SurfaceClampingGrabTransformer.AttachTo(grabInteractable, primaryCollider, 0.002f);
                 }
             }
         }

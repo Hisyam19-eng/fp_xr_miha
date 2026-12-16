@@ -365,6 +365,41 @@ namespace XRFixIt.XR
             this.skinMargin = skinMargin;
         }
 
+        /// <summary>
+        /// Ensures the default <see cref="XRGeneralGrabTransformer"/> is registered first (so the held object
+        /// follows the hand/controller normally), then appends this surface-clamping transformer right after it.
+        /// </summary>
+        public static SurfaceClampingGrabTransformer AttachTo(
+            XRGrabInteractable grabInteractable,
+            Collider primaryCollider,
+            float skinMargin = 0.0025f)
+        {
+            if (grabInteractable == null) return null;
+
+            // XRGrabInteractable only auto-adds XRGeneralGrabTransformer if the transformer lists are empty.
+            // Ensure XRGeneralGrabTransformer is present at index 0 before appending our clamp transformer.
+            if (grabInteractable.singleGrabTransformersCount == 0 || grabInteractable.multipleGrabTransformersCount == 0)
+            {
+                if (!grabInteractable.TryGetComponent(out XRGeneralGrabTransformer general))
+                {
+                    general = grabInteractable.gameObject.AddComponent<XRGeneralGrabTransformer>();
+                }
+                if (grabInteractable.singleGrabTransformersCount == 0)
+                {
+                    grabInteractable.AddSingleGrabTransformer(general);
+                }
+                if (grabInteractable.multipleGrabTransformersCount == 0)
+                {
+                    grabInteractable.AddMultipleGrabTransformer(general);
+                }
+            }
+
+            var clamp = new SurfaceClampingGrabTransformer(primaryCollider, skinMargin);
+            grabInteractable.AddSingleGrabTransformer(clamp);
+            grabInteractable.AddMultipleGrabTransformer(clamp);
+            return clamp;
+        }
+
         public bool canProcess => true;
 
         public void OnLink(XRGrabInteractable grabInteractable)
